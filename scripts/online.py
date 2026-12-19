@@ -66,20 +66,33 @@ def _adapters():
 
 def check_adapter(a):
     """配置体检。坐标类配置最容易出的错是「只有一组坐标」——
-    平台换个皮肤就全废，而废的时候没有任何提示，只会点空。"""
+    平台换个皮肤就全废，而废的时候没有任何提示，只会点空。
+
+    每个动作（input / submit）有两路来源：selectors 的 DOM 选择器（优先）或
+    actions 的候选坐标（兜底）——至少给一个。只给坐标时仍要求 2~3 组候选。"""
     errs, warns = [], []
     if not a.get("id"):
         errs.append("缺 id")
     acts = a.get("actions") or {}
-    for k in ("input", "submit"):
-        v = acts.get(k)
-        if not v:
-            errs.append("缺 actions.%s（这是必须的两个动作）" % k)
+    sels = a.get("selectors") or {}
+    if not isinstance(sels, dict):
+        errs.append("selectors 应是对象 {字段: css 选择器}")
+        sels = {}
+    for act_key, sel_key in (("input", "score_input"), ("submit", "submit_btn")):
+        has_sel = bool(sels.get(sel_key))
+        v = acts.get(act_key)
+        if v and (not isinstance(v, list) or not isinstance(v[0], list)):
+            errs.append("actions.%s 应是「坐标列表的列表」，每组 [x,y]" % act_key)
             continue
-        if not isinstance(v, list) or not isinstance(v[0], list):
-            errs.append("actions.%s 应是「坐标列表的列表」，每组 [x,y]" % k)
-        elif len(v) < 2:
-            warns.append("actions.%s 只有 1 组坐标，建议备 2~3 组（面板换布局时按序试）" % k)
+        if has_sel:
+            if v and len(v) < 2:
+                warns.append("actions.%s 只有 1 组坐标，建议备 2~3 组（面板换布局时按序试）" % act_key)
+            continue
+        if not v:
+            errs.append("缺 actions.%s 坐标，也没有 selectors.%s（两者至少给一个）" % (act_key, sel_key))
+            continue
+        if len(v) < 2:
+            warns.append("actions.%s 只有 1 组坐标，建议备 2~3 组（面板换布局时按序试）" % act_key)
     for k, v in acts.items():
         if k in ("input", "submit"):
             continue
@@ -90,6 +103,14 @@ def check_adapter(a):
         errs.append("actions.clip 应是 [x, y, w, h]")
     if not a.get("fallback"):
         warns.append("没写 fallback，坐标全失效时会彻底卡住（建议 fallback: dom）")
+    auth = a.get("auth")
+    if auth is not None:
+        if not isinstance(auth, dict):
+            errs.append("auth 应是对象")
+        else:
+            for mk in ("login_markers", "ready_markers"):
+                if mk in auth and not isinstance(auth[mk], list):
+                    errs.append("auth.%s 应是列表（marker 语法 url: / text: / selector:）" % mk)
     return errs, warns
 
 
@@ -111,6 +132,8 @@ def cmd_adapter(argv):
         return 4
     errs, warns = check_adapter(a)
     print("适配 %s（%s）" % (aid, a.get("name", "-")))
+    for k, v in (a.get("selectors") or {}).items():
+        print("  sel.%-8s %s" % (k, v))
     for k, v in (a.get("actions") or {}).items():
         print("  %-8s %s" % (k, v))
     for e in errs:
@@ -348,6 +371,13 @@ def selftest():
     bad2["actions"]["clip"] = [0, 0, 10]
     e4, _ = check_adapter(bad2)
     chk("clip 非 4 元组被拦", any("clip" in x for x in e4))
+    dom_only = {"id": "t2", "selectors": {"score_input": "#score", "submit_btn": "#submit"},
+                "fallback": "dom"}
+    e5, _ = check_adapter(dom_only)
+    chk("仅 selectors 通过（无需坐标）", not e5, str(e5))
+    empty = {"id": "t3", "actions": {}, "selectors": {}, "fallback": "dom"}
+    e6, _ = check_adapter(empty)
+    chk("选择器与坐标都缺报错", len(e6) == 2, str(e6))
 
     # 速度计算
     from datetime import timedelta

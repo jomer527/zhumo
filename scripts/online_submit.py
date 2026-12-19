@@ -12,7 +12,7 @@
       只有显式加 --yes 才会打开浏览器并点击提交一次。
 用法：
     python scripts/online_submit.py run --work ./work --uc paper01 \
-        --url "https://<阅卷页>" --adapter yjzhixue [--yes] [--profile <dir>]
+        --url "https://<阅卷页>" --adapter zhixue [--yes] [--profile <dir>]
 
 交互假设（页面适配不同时改 assets/adapter_<id>.json，不改本文件）：
   actions.input  : 得分输入框的候选坐标 [[x,y], ...]
@@ -91,6 +91,9 @@ def _click_and_type(page, candidates, text, label):
 
 def cmd_run(args):
     sc, detail, tags = _ready_payload(args.work, args.uc)
+    if not args.adapter:
+        print("ERR 缺 --adapter：请指定平台适配（如 zhixue / yjzhixue，见 online.py adapter --list）")
+        return 4
     ad = _adapter(args.adapter)
     acts = ad.get("actions") or {}
     timing = ad.get("timing") or {}
@@ -179,7 +182,7 @@ def main():
     r.add_argument("--work", required=True)
     r.add_argument("--uc", required=True)
     r.add_argument("--url", required=True, help="阅卷页地址（需已登录）")
-    r.add_argument("--adapter", default="yjzhixue")
+    r.add_argument("--adapter", default=None, help="平台适配 id（如 zhixue / yjzhixue）")
     r.add_argument("--profile", default="~/.workbuddy/zhumo-edge-profile")
     r.add_argument("--channel", default="msedge")
     r.add_argument("--shots", default=None)

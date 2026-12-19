@@ -1,0 +1,25 @@
+{
+  "id": "zhixue",
+  "name": "智学网（zhixue.com）",
+  "mode": "dom",
+  "note": "2026-12 新建骨架，尚未在真实阅卷页实测。先用 online_browser.py doctor 体检登录态，再在真实阅卷页 F12 核实后填 selectors（优先）或 actions 坐标（兜底）；两者至少填一组（score_input/actions.input、submit_btn/actions.submit），否则 online.py adapter --show 会报缺项。",
+  "viewport": [1600, 900],
+  "auth": {
+    "login_markers": ["url:login", "url:passport", "url:sso", "text:账号登录", "text:密码登录", "text:验证码登录", "text:扫码登录"],
+    "ready_markers": [],
+    "wait_login_sec": 300
+  },
+  "selectors": {},
+  "selectors_note": "智学网阅卷页的 DOM 选择器（在真实阅卷页 F12 核实后填）：answer_img / student_id / score_input / detail_input / submit_btn。空着就退回 actions 里的坐标，且学号一致与翻页校验会被跳过。",
+  "actions": {},
+  "timing": {
+    "settle_ms": 700,
+    "after_submit_ms": 1200,
+    "verify_timeout_ms": 10000
+  },
+  "fallback": "dom",
+  "pitfalls": [
+    "未实测：智学网阅卷页的得分是靠输入框输入还是「打分板」点数字按钮，先在页面上确认——若是打分板，现有内核按「输入框填写」设计，需要另补「按分数点按钮」的动作类型。",
+    "「提交分数」是提交按钮的可见文本（可写进 ready_markers 的 text: 写法，需真页面确认）。"
+  ]
+}

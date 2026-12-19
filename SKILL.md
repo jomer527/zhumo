@@ -1,6 +1,6 @@
 ---
 name: zhumo
-version: 3.2.0
+version: 3.3.0
 description: "高中多科阅卷（生物/化学/英语作文等）：逐空判分或整体定档；支持线上平台一题一份、线下答题卡整页切块两条通道，输出单份成绩、成绩单或批注卷。共用判分核与账本，支持四种识图法、评分标准生成 SOP、对账闸门与统计导出。触发：批改、阅卷、判分、评分、交分、回评、答题卡、扫描件、切图、成绩单、批注卷、双读、评分标准生成、化学方程式、配平、英语作文、读后续写、朱墨怎么用、使用说明、帮我阅卷 等。"
 metadata:
   display_name: "朱墨 · 高中多科阅卷"
@@ -444,7 +444,7 @@ python scripts/grader.py selftest
 ```
 zhumo/
 ├── SKILL.md                      本文件：五问路由、铁律、命令
-├── CHANGELOG.md                  版本记录（当前 3.2.0）
+├── CHANGELOG.md                  版本记录（当前 3.3.0）
 ├── skill-dependencies.json       依赖清单与功能降级矩阵
 ├── scripts/
 │   ├── grader.py                 判分核（学科相关）
@@ -465,7 +465,8 @@ zhumo/
 │   └── dualread.py               最严格识别档：双读 clean 归一化 / 冲突清单 / CER 评分
 ├── assets/
 │   ├── subjects.json             科目注册表（科目键 → rubric）
-│   ├── adapter_yjzhixue.json     平台坐标适配（候选坐标 + 已知坑 + auth 登录探针 + selectors 占位）
+│   ├── adapter_zhixue.json       平台适配：智学网（骨架：auth 登录探针 + selectors/actions 待实测填写）
+│   ├── adapter_yjzhixue.json     平台适配：云教智学（候选坐标 + 已知坑 + auth 登录探针 + selectors 占位）
 │   ├── rubric_bio_r20.json       生物 第20题（rule，12分6空）
 │   ├── rubric_chem_r15..r18.json 化学各题 rubric（含配平 / 有序 / 结构式）
 │   └── rubric_english_essay_25.json 英语应用文（audit，25分5档）

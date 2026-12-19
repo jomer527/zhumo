@@ -12,14 +12,14 @@
   提交层  submit ：过闸（READY）+ 学号一致 + 只点一次 + 等翻页信号 → submitlog.jsonl。
 另有 体检 doctor（临时开一次浏览器看登录态）和 selftest（本地 mock 阅卷页全流程自测，不碰真平台）。
 
-用法（先起 serve，另开一个终端跑单步命令）：
-    python scripts/online_browser.py serve   --work ./work --adapter yjzhixue --url "https://<阅卷页>"
+用法（先起 serve，另开一个终端跑单步命令；--adapter 取 assets/ 里的平台 id：zhixue / yjzhixue，或直接给 json 路径）：
+    python scripts/online_browser.py serve   --work ./work --adapter zhixue --url "https://<阅卷页>"
     python scripts/online_browser.py status  --work ./work
     python scripts/online_browser.py capture --work ./work
     python scripts/online_browser.py submit  --work ./work --uc <学号>
     python scripts/online_browser.py stop    --work ./work
 
-    python scripts/online_browser.py doctor  --adapter yjzhixue --url "https://<阅卷页>"
+    python scripts/online_browser.py doctor  --adapter zhixue --url "https://<阅卷页>"
     python scripts/online_browser.py selftest
 
 退出码：0 放行 / 4 拦截或需人工处理
@@ -74,9 +74,18 @@ def _adapter(aid):
             return json.load(f)
     p = os.path.join(ADAPTER_DIR, "adapter_" + str(aid) + ".json")
     if not os.path.isfile(p):
-        raise SystemExit("ERR 找不到适配配置：%s" % os.path.abspath(p))
+        raise SystemExit("ERR 找不到适配配置：%s（可用：%s）"
+                         % (os.path.abspath(p), "、".join(_adapter_ids()) or "无"))
     with open(p, encoding="utf-8") as f:
         return json.load(f)
+
+
+def _adapter_ids():
+    d = os.path.abspath(ADAPTER_DIR)
+    if not os.path.isdir(d):
+        return []
+    return [f[len("adapter_"):-len(".json")] for f in sorted(os.listdir(d))
+            if f.startswith("adapter_") and f.endswith(".json")]
 
 
 def _load_jsonl(path):
@@ -615,7 +624,10 @@ def cmd_serve(args):
     work = args.work
     os.makedirs(work, exist_ok=True)
     sess = _load_session(work) or {}
-    ad_id = args.adapter or sess.get("adapter") or "yjzhixue"
+    ad_id = args.adapter or sess.get("adapter")
+    if not ad_id:
+        print("ERR 缺 --adapter。可用适配：" + ("、".join(_adapter_ids()) or "（assets/ 下没有 adapter_*.json）"))
+        return 4
     ad = _adapter(ad_id)
     url = args.url or sess.get("url")
     if not url:
@@ -702,7 +714,7 @@ def _call(work, cmd, params=None, timeout=240):
         print("ERR 没有正在运行的 online_browser serve（work/session.json 里没有 port）。")
         print("    先在另一个终端运行：")
         print("    python scripts/online_browser.py serve --work %s --adapter %s%s"
-              % (work, sess.get("adapter") or "yjzhixue", hint))
+              % (work, sess.get("adapter") or "<平台id>", hint))
         return None
     req = urllib.request.Request(
         "http://127.0.0.1:%s/cmd" % port,
@@ -768,14 +780,18 @@ def cmd_doctor(args):
     except Exception:
         print("ERR 未安装 Playwright：python -m pip install playwright")
         return 4
-    ad = _adapter(args.adapter)
     sess = (_load_session(args.work) if args.work else None) or {}
+    ad_id = args.adapter or sess.get("adapter")
+    if not ad_id:
+        print("ERR 缺 --adapter。可用适配：" + ("、".join(_adapter_ids()) or "（assets/ 下没有 adapter_*.json）"))
+        return 4
+    ad = _adapter(ad_id)
     url = args.url or sess.get("url")
     if not url:
         print('ERR 需要阅卷页地址：--url "https://<阅卷页>"')
         return 4
     profile = os.path.expanduser(args.profile or sess.get("profile") or DEFAULT_PROFILE)
-    print("doctor：adapter=%s  profile=%s" % (args.adapter, profile))
+    print("doctor：adapter=%s  profile=%s" % (ad_id, profile))
     br = Browser(ad, args.work or os.getcwd(), url=url, profile=profile,
                  channel=args.channel, cdp=args.cdp, headless=args.headless, timeout=args.timeout)
     t0 = time.time()
@@ -1050,7 +1066,7 @@ def main():
 
     s = sub.add_parser("serve", help="常驻：开 Edge、验登录、等单步命令")
     s.add_argument("--work", required=True)
-    s.add_argument("--adapter", default=None)
+    s.add_argument("--adapter", default=None, help="平台适配 id（如 zhixue / yjzhixue）或 adapter json 路径；首次必给，之后记在 session.json")
     s.add_argument("--url", default=None, help="阅卷页地址（首次给，之后记在 work/session.json）")
     s.add_argument("--profile", default=None)
     s.add_argument("--channel", default="msedge")
@@ -1080,7 +1096,7 @@ def main():
     p.set_defaults(func=cmd_stop)
 
     p = sub.add_parser("doctor", help="环境 + 登录态体检（临时开一次浏览器，不常驻）")
-    p.add_argument("--adapter", default="yjzhixue")
+    p.add_argument("--adapter", default=None, help="平台适配 id（如 zhixue / yjzhixue）或 adapter json 路径")
     p.add_argument("--url", default=None)
     p.add_argument("--work", default=None)
     p.add_argument("--profile", default=None)

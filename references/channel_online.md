@@ -71,11 +71,11 @@ put A/B ──► gate ──► commit ──► 平台 cycle
 ```bash
 # 1) 先 dry-run：只打印计划，不打开浏览器、不点任何东西
 python scripts/online_submit.py run --work ./work --uc paper01 \
-        --url "https://<阅卷页>" --adapter yjzhixue
+        --url "https://<阅卷页>" --adapter zhixue
 
 # 2) 核对计划后加 --yes：打开本机 Edge（独立登录目录）、填入得分、点一次提交
 python scripts/online_submit.py run --work ./work --uc paper01 \
-        --url "https://<阅卷页>" --adapter yjzhixue --yes
+        --url "https://<阅卷页>" --adapter zhixue --yes
 ```
 
 - 它只做「填得分 → 点一次提交 → 截图」：不循环、不自动取下一份、不改分；提交前/后截图存在 `--shots` 目录（默认 `work/submit_shots/`），人工核对页面确实翻到下一份。
@@ -86,7 +86,7 @@ python scripts/online_submit.py run --work ./work --uc paper01 \
 
 ```bash
 # 终端 A：常驻（首次带 --url，之后记在 work/session.json 不用再给；未登录会在窗口里等你扫码）
-python scripts/online_browser.py serve --work ./work --adapter yjzhixue --url "https://<阅卷页>"
+python scripts/online_browser.py serve --work ./work --adapter zhixue --url "https://<阅卷页>"
 
 # 终端 B：单步
 python scripts/online_browser.py status  --work ./work     # 登录态 + 当前卷学号
@@ -96,7 +96,7 @@ python scripts/online_browser.py submit  --work ./work --uc <学号>
 python scripts/online_browser.py stop    --work ./work
 
 # 体检（临时开一次浏览器）与自测（本地 mock 阅卷页，不碰真平台）
-python scripts/online_browser.py doctor --adapter yjzhixue --url "https://<阅卷页>"
+python scripts/online_browser.py doctor --adapter zhixue --url "https://<阅卷页>"
 python scripts/online_browser.py selftest
 ```
 
@@ -105,6 +105,23 @@ python scripts/online_browser.py selftest
 - **提交层 `submit`**：依次拦——没过闸（`NOT_READY`）／该 `uc` 已有 `OK|UNKNOWN` 提交记录（`ALREADY_SUBMITTED`，防连点）／页面学号与 `uc` 不符（`STUDENT_MISMATCH`）。只点一次提交，然后等学号变化：变了记 `OK`（`next_uc` 为下一份学号）；没变记 `UNKNOWN`，继续阻止重复提交，看 `submit_shots/` 里的 after 截图人工核对。三张截图与结论写 `work/submitlog.jsonl`。
 - **适配 v2 字段**：`auth`（`login_markers` / `ready_markers` / `wait_login_sec`）与 `selectors`（`answer_img` / `student_id` / `score_input` / `detail_input` / `submit_btn`）。`selectors` 空着就走回 `actions` 坐标，同时学号一致与翻页校验会被跳过（结果里 `guard: skipped`）；选择器要在真实阅卷页 F12 核实后再填。
 - 没装 Playwright 或页面改版时，退回 `online_submit.py` 或 `online.py commit` 手动提交。
+
+### 多平台：一个平台一份适配
+
+平台差异只在 `assets/adapter_<平台id>.json` 里，内核与提交助手不写死任何平台。当前仓库自带：
+
+| 适配 id | 平台 | 状态 |
+|---|---|---|
+| `zhixue` | 智学网（zhixue.com，科大讯飞；登录后「考试阅卷」→「我要阅卷」） | 骨架：`auth` 登录探针已填；`selectors` / `actions` 待实测（2026-12 新建） |
+| `yjzhixue` | 云教智学（yjzhixue.com） | 已有坐标候选，`selectors` 占位待填 |
+
+- **`--adapter` 没有默认值**：`serve` / `doctor` / `online_submit.py run` 都要显式给 `--adapter zhixue` 这类平台 id（或直接给 adapter json 路径）；不给会报错并列出可用适配。`serve` 起过一次后适配记在 `work/session.json`，之后的 `status` / `capture` / `submit` / `stop` 不用再给。
+- **换平台 = 换一份适配 + 换一个 `--work` 目录**（`--profile` 也建议各平台一个，别共用登录目录）。
+- **接新平台，或给 `zhixue` 骨架填实测值**：
+  1. `python scripts/online_browser.py doctor --adapter zhixue --url "https://<阅卷页>"` 体检登录态；按真页面调 `auth.login_markers` / `ready_markers`（语法 `url:` / `text:` / `selector:`）。
+  2. 在真实阅卷页 F12 找 5 个元素填进 `selectors`：`answer_img`（题图区域）/ `student_id`（页面上的学号文本）/ `score_input`（得分输入框）/ `detail_input`（可选，明细）/ `submit_btn`（提交按钮）。填了 `selectors` 就不再需要坐标。
+  3. 暂时找不到选择器时，填 `actions.input` / `actions.submit` / `actions.clip` 坐标候选列表（至少 2 组）兜底；`selectors` 与 `actions` 至少给一组。
+  4. `python scripts/online.py adapter --show zhixue` 没有 ERR 后，先用 `online_submit.py run` dry-run 核对计划，再加 `--yes` 单份试交。
 
 ---
 

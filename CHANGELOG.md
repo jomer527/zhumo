@@ -2,6 +2,15 @@
 
 版本号写在 `SKILL.md` frontmatter 的 `version` 字段里。
 
+## 3.3.0 — 2026-12-19
+
+- 新增 `assets/adapter_zhixue.json`：智学网（zhixue.com）适配骨架——`auth` 登录探针已填；`selectors` 与 `actions` 留空，待真实阅卷页实测后填（`online.py adapter --show zhixue` 会如实报两条缺项）。
+- 多平台化（不再写死云教智学）：
+  - `scripts/online.py`：`check_adapter` 改为 `selectors` 与 `actions` 二选一即可（DOM 优先，坐标兜底）；`adapter --show` 打印 `selectors`；`selftest` 16 → 18 项（新增「仅 selectors 通过」「两者全缺报 2 条错」）。
+  - `scripts/online_browser.py`：`--adapter` 不再默认 `yjzhixue`——`serve` / `doctor` 未给且会话里没有时直接报错并列出可用适配；`doctor` 支持从 `work/session.json` 读适配；新增 `_adapter_ids()`。
+  - `scripts/online_submit.py`：`--adapter` 不再默认 `yjzhixue`，不给报错。
+- 文档：`references/channel_online.md` 增「多平台：一个平台一份适配」（两平台对照、接新平台步骤）；`references/commands.md` 示例改 `--adapter zhixue`；`SKILL.md` 目录树补 `adapter_zhixue.json`；`README.md` 版本与说明段改为多平台。
+
 ## 3.2.0 — 2026-12-19
 
 - 新增 `scripts/online_browser.py`：线上内核（常驻浏览器 + 单步命令）。

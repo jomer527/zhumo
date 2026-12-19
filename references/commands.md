@@ -39,9 +39,9 @@ python scripts/suite.py stats --work ./work                     # 份数/均分/
 python scripts/suite.py export --work ./work --csv out.csv
 python scripts/suite.py selftest
 
-# ---- 线上通道 online（一题多份、平台交分）----
-python scripts/online.py adapter --list                          # 有哪些平台坐标
-python scripts/online.py adapter --show yjzhixue                 # 配置体检
+# ---- 线上通道 online（一题多份、平台交分；--adapter 必填，不默认任何平台）----
+python scripts/online.py adapter --list                          # 有哪些平台适配（assets/adapter_*.json）
+python scripts/online.py adapter --show zhixue                   # 配置体检（平台 id：zhixue 智学网 / yjzhixue 云教智学）
 python scripts/online.py pace   --work ./work --target 700       # 速度看板 + 剩余预估
 python scripts/online.py todo   --work ./work                    # 断点续跑：缺轮/分歧/问题卷
 python scripts/online.py commit --work ./work --uc paper01    # 过闸，不放行不许交
@@ -50,14 +50,14 @@ python scripts/online.py fix    --work ./work --uc paper01 \
 python scripts/online.py selftest
 # 内置浏览器提交助手（单份；默认 dry-run；加 --yes 才真正打开 Edge 点提交）
 python scripts/online_submit.py run --work ./work --uc paper01 \
-        --url "https://<阅卷页>" --adapter yjzhixue
+        --url "https://<阅卷页>" --adapter zhixue
 # 线上内核 online_browser（常驻浏览器 + 单步命令；先一个终端 serve，再在另一个终端跑 status/capture/submit/stop）
-python scripts/online_browser.py serve   --work ./work --adapter yjzhixue --url "https://<阅卷页>"
+python scripts/online_browser.py serve   --work ./work --adapter zhixue --url "https://<阅卷页>"
 python scripts/online_browser.py status  --work ./work                        # 登录态 + 当前卷学号
 python scripts/online_browser.py capture --work ./work                        # → work/inbox/<学号>.png
 python scripts/online_browser.py submit  --work ./work --uc <学号>             # 过闸+学号一致 → 填分 → 点一次 → 验翻页
 python scripts/online_browser.py stop    --work ./work
-python scripts/online_browser.py doctor  --adapter yjzhixue --url "https://<阅卷页>"   # 环境+登录态体检
+python scripts/online_browser.py doctor  --adapter zhixue --url "https://<阅卷页>"   # 环境+登录态体检
 python scripts/online_browser.py selftest                                     # mock 阅卷页全流程自测
 
 # ---- 线下通道 paper（整页切块、本地出分）----

@@ -2,7 +2,7 @@
 
 **朱笔定分，墨笔批注。** 一套面向高中多科阅卷的 Agent 技能（Skill）：给「试卷 + 参考答案 + 评分标准」，按统一口径逐空判分或整体定档，并输出成绩单、批注卷。
 
-> 当前版本：**3.2.0**（见 [CHANGELOG.md](CHANGELOG.md)；版本号同时记在 `SKILL.md` 的 `version` 字段）
+> 当前版本：**3.3.0**（见 [CHANGELOG.md](CHANGELOG.md)；版本号同时记在 `SKILL.md` 的 `version` 字段）
 
 ## 它能做什么
 
@@ -10,7 +10,7 @@
   - `rule` 逐空判定：答案可枚举（术语 / 数值 / 方程式 / 选项 / 组合），分数完全由规则引擎决定，同一份卷跑一百次都是同一个分
   - `audit` 整体定档：作文、长句表述等不可枚举的题——脚本只给「事实 + 上限」，档位由模型读出来给
 - **两条取卷通道**
-  - `online` 线上平台：一题 × 几百份，一份一判、过闸、交分（可选浏览器提交助手 `online_submit.py` / 常驻线上内核 `online_browser.py`）
+  - `online` 线上平台（智学网、云教智学等，一个平台一份适配）：一题 × 几百份，一份一判、过闸、交分（可选浏览器提交助手 `online_submit.py` / 常驻线上内核 `online_browser.py`）
   - `paper` 线下答题卡：整页切块、坏卡质检、跨页拼接、整卷汇总
 - **四种识图方法**：快速 / 平衡（默认）/ 严格（双子代理隔离）/ 双读—冲突合图（最严格，抽检与终审用）
 - **多道闸门**：双轮状态机 `gate`、判分对账 `reconcile.py`、简单空识别风险筛查 `audit_strike.py`、坏卡质检 `qc`、开批前框位确认 `preview`
@@ -107,5 +107,8 @@ python scripts/grader.py selftest     # 判分核自测
 
 ## 说明
 
-- `assets/adapter_yjzhixue.json` 是云教智学（yjzhixue.com）阅卷页的坐标实测记录（2026-12），含 `auth` 登录探针与 `selectors` 占位（在真实阅卷页 F12 核实后填；空着就退回坐标）；平台改版后坐标可能失效，可自行调整。
+- 平台适配在 `assets/adapter_<平台id>.json`，内核不写死平台：
+  - `adapter_zhixue.json`：智学网（zhixue.com）骨架（2026-12）——`auth` 登录探针已填；`selectors` 与 `actions` 待真实阅卷页实测后填（`online.py adapter --show zhixue` 会如实报缺项）。
+  - `adapter_yjzhixue.json`：云教智学（yjzhixue.com）阅卷页的坐标实测记录，含 `auth` 登录探针与 `selectors` 占位（在真实阅卷页 F12 核实后填；空着就退回坐标）。
+  - 接新平台见 `references/channel_online.md`「多平台：一个平台一份适配」；平台改版后坐标可能失效，可自行调整。
 - 仓库不包含任何学生答卷或个人信息；使用时请勿把学生答卷、扫描件提交进仓库。
