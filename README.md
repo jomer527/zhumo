@@ -1,0 +1,104 @@
+# 朱墨 · 高中多科阅卷（zhumo）
+
+**朱笔定分，墨笔批注。** 一套面向高中多科阅卷的 Agent 技能（Skill）：给「试卷 + 参考答案 + 评分标准」，按统一口径逐空判分或整体定档，并输出成绩单、批注卷。
+
+> 当前版本：**3.1.0**（见 [CHANGELOG.md](CHANGELOG.md)；版本号同时记在 `SKILL.md` 的 `version` 字段）
+
+## 它能做什么
+
+- **两种判分驱动**
+  - `rule` 逐空判定：答案可枚举（术语 / 数值 / 方程式 / 选项 / 组合），分数完全由规则引擎决定，同一份卷跑一百次都是同一个分
+  - `audit` 整体定档：作文、长句表述等不可枚举的题——脚本只给「事实 + 上限」，档位由模型读出来给
+- **两条取卷通道**
+  - `online` 线上平台：一题 × 几百份，一份一判、过闸、交分（可选浏览器提交助手）
+  - `paper` 线下答题卡：整页切块、坏卡质检、跨页拼接、整卷汇总
+- **四种识图方法**：快速 / 平衡（默认）/ 严格（双子代理隔离）/ 双读—冲突合图（最严格，抽检与终审用）
+- **多道闸门**：双轮状态机 `gate`、判分对账 `reconcile.py`、简单空识别风险筛查 `audit_strike.py`、坏卡质检 `qc`、开批前框位确认 `preview`
+- **输出端**：成绩单（Markdown）、批注卷 PDF（红叉 / 打勾两种讲法）、框位确认件
+- **内置评分标准（rubric）**：生物第 20 题（12 分 6 空）、化学第 15 / 16 / 17 / 17(1) / 18 题、英语应用文 25 分五档
+
+## 目录结构
+
+```
+zhumo/
+├── SKILL.md                 # 技能入口：五问路由、25 条铁律、命令速查
+├── CHANGELOG.md             # 版本记录
+├── skill-dependencies.json  # 依赖清单与功能降级矩阵
+├── install.ps1              # 安装 / 更新脚本（Windows PowerShell）
+├── scripts/                 # 15 个脚本：判分核、工程壳、两条通道、闸门、输出端…
+├── references/              # 16 份细则：架构、读图、定框、通道、学科细则…
+└── assets/                  # 科目注册表、rubric、平台适配
+```
+
+## 安装
+
+本技能适配豆包办公（Doubao Work）的 Agent 环境，安装位置为它的用户技能目录：
+
+```
+%LOCALAPPDATA%\DoubaoWork\User Data\Default\.doubaowork\agent_mode\workspace\.user_skills\zhumo
+```
+
+> 仓库地址：<https://github.com/jomer527/zhumo>
+
+### 方式一：脚本安装（推荐）
+
+```powershell
+curl.exe -L -o install-zhumo.ps1 https://raw.githubusercontent.com/jomer527/zhumo/main/install.ps1
+pwsh -File .\install-zhumo.ps1 -Repo jomer527/zhumo
+```
+
+脚本会下载仓库 `main` 分支、解压并覆盖安装到上面的目录；用 `-Dest` 可以自己指定目标路径。
+
+### 方式二：手动装（下载 zip）
+
+```powershell
+curl.exe -L -o zhumo.zip https://codeload.github.com/jomer527/zhumo/zip/refs/heads/main
+Expand-Archive zhumo.zip -DestinationPath .
+```
+
+把解压出来的 `zhumo-main` 文件夹改名为 `zhumo`，放进 `...\workspace\.user_skills\` 即可。
+（也可以在解压出的 `zhumo-main` 目录里直接运行 `pwsh -File .\install.ps1`，它会安装本地这一份。）
+
+### 方式三：git clone
+
+```powershell
+git clone https://github.com/jomer527/zhumo.git
+```
+
+把克隆出的 `zhumo` 文件夹放进 `...\workspace\.user_skills\`。
+
+### 安装后自检
+
+```powershell
+python scripts/check_environment.py   # 环境检查（Python / PyMuPDF / Pillow / NumPy）
+python scripts/grader.py selftest     # 判分核自测
+```
+
+环境依赖：Python 3.9+；`python -m pip install pymupdf pillow numpy`；线上自动提交另需 `playwright`（可选）。
+
+## 使用
+
+在对话里提到「批改 / 阅卷 / 判分 / 评分 / 答题卡 / 批注卷」等即会触发。开批前先看 `SKILL.md` 的「五问定路线」：
+
+1. 卷子从哪来？→ 平台网页（`online`）还是整页答题卡（`paper`）
+2. 这题是逐空给分还是整体给档？→ `rule` 还是 `audit`
+3. 标准能写成白名单 / 数值 / 组合吗？
+4. 要不要交到平台？
+5. 判完怎么交出去？→ 成绩单 / 批注卷 / 只进账本
+
+详细的铁律、命令与各科判分细则都在 `SKILL.md` 与 `references/`。
+
+## 更新
+
+- 脚本安装：重新跑一遍 `install.ps1`（覆盖安装）
+- `git clone` 的：`git pull`
+- 更新前可对比 `SKILL.md` 里的 `version` 与 [CHANGELOG.md](CHANGELOG.md)
+
+## 许可
+
+[MIT](LICENSE)
+
+## 说明
+
+- `assets/adapter_yjzhixue.json` 是云教智学（yjzhixue.com）阅卷页的坐标实测记录（2026-12），平台改版后坐标可能失效，可自行调整。
+- 仓库不包含任何学生答卷或个人信息；使用时请勿把学生答卷、扫描件提交进仓库。
