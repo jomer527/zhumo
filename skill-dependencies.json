@@ -1,0 +1,174 @@
+{
+  "schema_version": "1",
+  "capabilities": [
+    "grade",
+    "rubric-geometry",
+    "paper-split",
+    "choice-scan",
+    "output",
+    "online-submit"
+  ],
+  "dependencies": [
+    {
+      "id": "python-runtime",
+      "type": "runtime",
+      "required": true,
+      "auth_type": "none",
+      "capabilities": [
+        "grade",
+        "rubric-geometry",
+        "paper-split",
+        "choice-scan",
+        "output",
+        "online-submit"
+      ],
+      "checks": [
+        {
+          "id": "python-version",
+          "type": "python",
+          "required": true,
+          "min_version": "3.9"
+        }
+      ],
+      "setup": {
+        "official_home_url": "https://www.python.org/",
+        "official_docs_url": "https://docs.python.org/3/",
+        "download_url": "https://www.python.org/downloads/",
+        "steps": [
+          "安装 Python 3.9 或更高版本（官方安装包，Windows 勾选 Add python.exe to PATH）。",
+          "在命令行运行：python -m pip install pymupdf pillow numpy",
+          "进入 Skill 目录运行：python scripts/check_environment.py，检查 overall 状态。",
+          "如需线上自动提交，运行 python -m pip install playwright；首次打开独立 Edge 登录目录并手动登录阅卷页。"
+        ],
+        "verify": "python scripts/check_environment.py 输出 overall=ready（或仅缺可选库时 partial）；python scripts/grader.py selftest 全部通过。",
+        "security": "仅从 python.org 与 PyPI 官方源安装；脚本只读、不联网、不读取或保存凭据，不需要管理员权限。",
+        "verified_at": "2026-12-16",
+        "applies_to_version": "Python 3.9+；PyMuPDF 1.24+；Pillow 10+；NumPy 1.24+"
+      },
+      "degradation": [
+        {
+          "capability": "grade",
+          "trigger": "Python 解释器缺失或版本低于 3.9",
+          "fallback": "停止判分，不输出任何分数",
+          "user_input": "安装或升级 Python 3.9+ 后重试",
+          "limitations": "没有安全降级；不能用低版本结果顶替",
+          "evidence_label": "未验证",
+          "recovery": "安装后运行 python scripts/check_environment.py 重检",
+          "stop_condition": "Python 不可用或低于 3.9"
+        },
+        {
+          "capability": "rubric-geometry",
+          "trigger": "Python 依赖缺失，或框位/结构表输入文件无法读取",
+          "fallback": "只做人工核对与静态审阅，不出框位自检结果",
+          "user_input": "补齐 rubric、布局与版面参数文件",
+          "limitations": "未完成运行验证，不宣称校验通过",
+          "evidence_label": "未验证",
+          "recovery": "补齐依赖与文件后重跑对应脚本",
+          "stop_condition": "缺少数据且无法人工核对时停止"
+        },
+        {
+          "capability": "paper-split",
+          "trigger": "缺少 PyMuPDF、Pillow 或 NumPy，或 PDF 无法打开/加密",
+          "fallback": "改用用户提供的逐空裁图（JPG/PNG）判分，不自动切图",
+          "user_input": "上传单页图片或逐空裁图，或安装依赖后重试",
+          "limitations": "没有自动切图、质检与跨页拼接；结果标注为手动切图",
+          "evidence_label": "未验证",
+          "recovery": "安装 pymupdf pillow numpy 后运行 python scripts/check_environment.py 重检",
+          "stop_condition": "既无依赖又无可用图片时停止"
+        },
+        {
+          "capability": "choice-scan",
+          "trigger": "缺少 PyMuPDF 或 NumPy，或 PDF 版式不含定位块",
+          "fallback": "由用户提供每份选择题答案串，不自动识别涂卡",
+          "user_input": "提供逐份答案串或清晰的涂卡裁图",
+          "limitations": "无法自动质检涂卡，需人工抽查漏涂/多涂",
+          "evidence_label": "未验证",
+          "recovery": "安装 pymupdf numpy 后重检并重跑 choice_scan.py",
+          "stop_condition": "没有答案数据且无法人工识别时停止"
+        },
+        {
+          "capability": "output",
+          "trigger": "缺少 PyMuPDF 或 Pillow，或系统字体缺失导致 PDF 生成失败",
+          "fallback": "只输出成绩单 Markdown / CSV，不生成批注 PDF",
+          "user_input": "安装依赖与字体后重试，或确认接受纯文本交付",
+          "limitations": "没有批注卷与合成 PDF，文本结果保持完整",
+          "evidence_label": "未验证",
+          "recovery": "安装依赖后重跑 output.py，核对生成页数与文件",
+          "stop_condition": "任务强制要求批注 PDF 且依赖不可用时停止"
+        },
+        {
+          "capability": "online-submit",
+          "trigger": "缺少 Playwright 或本机 Edge、登录态失效，或阅卷页改版",
+          "fallback": "用 online.py commit 打印的得分与明细，由操作者在阅卷页手动提交",
+          "user_input": "本机 Edge 已登录的阅卷页；或用户手填提交",
+          "limitations": "不能自动填分与点击提交，需人工核对；未验证",
+          "evidence_label": "未验证",
+          "recovery": "pip install playwright 并确认 Edge / 登录态后重跑 online_submit.py；页面改版时更新适配坐标",
+          "stop_condition": "无法登录或页面结构不可用且不能人工提交"
+        }
+      ]
+    }
+  ],
+  "functional_degradations": [
+    {
+      "capability": "grade",
+      "trigger": "Python 解释器缺失或版本低于 3.9",
+      "fallback": "停止判分，不输出任何分数",
+      "user_input": "安装或升级 Python 3.9+ 后重试",
+      "limitations": "没有安全降级；不能用低版本结果顶替",
+      "evidence_label": "未验证",
+      "recovery": "安装后运行 python scripts/check_environment.py 重检",
+      "stop_condition": "Python 不可用或低于 3.9"
+    },
+    {
+      "capability": "rubric-geometry",
+      "trigger": "Python 依赖缺失，或框位/结构表输入文件无法读取",
+      "fallback": "只做人工核对与静态审阅，不出框位自检结果",
+      "user_input": "补齐 rubric、布局与版面参数文件",
+      "limitations": "未完成运行验证，不宣称校验通过",
+      "evidence_label": "未验证",
+      "recovery": "补齐依赖与文件后重跑对应脚本",
+      "stop_condition": "缺少数据且无法人工核对时停止"
+    },
+    {
+      "capability": "paper-split",
+      "trigger": "缺少 PyMuPDF、Pillow 或 NumPy，或 PDF 无法打开/加密",
+      "fallback": "改用用户提供的逐空裁图（JPG/PNG）判分，不自动切图",
+      "user_input": "上传单页图片或逐空裁图，或安装依赖后重试",
+      "limitations": "没有自动切图、质检与跨页拼接；结果标注为手动切图",
+      "evidence_label": "未验证",
+      "recovery": "安装 pymupdf pillow numpy 后运行 python scripts/check_environment.py 重检",
+      "stop_condition": "既无依赖又无可用图片时停止"
+    },
+    {
+      "capability": "choice-scan",
+      "trigger": "缺少 PyMuPDF 或 NumPy，或 PDF 版式不含定位块",
+      "fallback": "由用户提供每份选择题答案串，不自动识别涂卡",
+      "user_input": "提供逐份答案串或清晰的涂卡裁图",
+      "limitations": "无法自动质检涂卡，需人工抽查漏涂/多涂",
+      "evidence_label": "未验证",
+      "recovery": "安装 pymupdf numpy 后重检并重跑 choice_scan.py",
+      "stop_condition": "没有答案数据且无法人工识别时停止"
+    },
+    {
+      "capability": "output",
+      "trigger": "缺少 PyMuPDF 或 Pillow，或系统字体缺失导致 PDF 生成失败",
+      "fallback": "只输出成绩单 Markdown / CSV，不生成批注 PDF",
+      "user_input": "安装依赖与字体后重试，或确认接受纯文本交付",
+      "limitations": "没有批注卷与合成 PDF，文本结果保持完整",
+      "evidence_label": "未验证",
+      "recovery": "安装依赖后重跑 output.py，核对生成页数与文件",
+      "stop_condition": "任务强制要求批注 PDF 且依赖不可用时停止"
+    },
+    {
+      "capability": "online-submit",
+      "trigger": "缺少 Playwright 或本机 Edge、登录态失效，或阅卷页改版",
+      "fallback": "用 online.py commit 打印的得分与明细，由操作者在阅卷页手动提交",
+      "user_input": "本机 Edge 已登录的阅卷页；或用户手填提交",
+      "limitations": "不能自动填分与点击提交，需人工核对；未验证",
+      "evidence_label": "未验证",
+      "recovery": "pip install playwright 并确认 Edge / 登录态后重跑 online_submit.py；页面改版时更新适配坐标",
+      "stop_condition": "无法登录或页面结构不可用且不能人工提交"
+    }
+  ]
+}

@@ -1,0 +1,192 @@
+{
+  "id": "chem_r17_1",
+  "subject": "chemistry",
+  "topicNum": "17,1",
+  "driver": "rule",
+  "total": 8,
+  "source": "高锰酸钾滴定草酸；按化学滴定题通用评分口径整理，判分顺序保持不变。",
+  "blanks": [
+    {
+      "id": "1",
+      "label": "(1) 滴定体积",
+      "max": 2,
+      "type": "exact_text",
+      "accept": [
+        "1.2600"
+      ],
+      "decimals": 4,
+      "note": "四位小数，少写末位 0 即 0 分。这一空不能用 numeric——float 会把 1.2600 和 1.26 判成相等。",
+      "selftest_cases": [
+        {
+          "name": "少末位0[1.26]",
+          "answer": "1.26",
+          "want": 0
+        },
+        {
+          "name": "少末位0[1.260]",
+          "answer": "1.260",
+          "want": 0
+        },
+        {
+          "name": "量级错[12.600]",
+          "answer": "12.600",
+          "want": 0
+        },
+        {
+          "name": "数值错[2.3600]",
+          "answer": "2.3600",
+          "want": 0
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "label": "(2) 滴定管类型",
+      "max": 2,
+      "type": "must_phrase",
+      "phrase": "酸式",
+      "alias": [
+        "酸式滴定管"
+      ],
+      "near_miss": [
+        "碱式",
+        "中性",
+        "酸性",
+        "酸化",
+        "酸"
+      ],
+      "note": "必须写「酸式」。只写「酸」不行——酸式滴定管是具体器皿，不是形容词。",
+      "selftest_cases": [
+        {
+          "name": "只写酸",
+          "answer": "酸",
+          "want": 0
+        },
+        {
+          "name": "碱式",
+          "answer": "碱式",
+          "want": 0
+        }
+      ]
+    },
+    {
+      "id": "3",
+      "label": "(3) 滴定终点现象",
+      "max": 2,
+      "type": "all_of",
+      "points": [
+        "半滴",
+        "无色",
+        [
+          "浅红",
+          "粉红"
+        ],
+        "半分钟"
+      ],
+      "reject": [
+        "紫"
+      ],
+      "note": "四个采分点必须同时命中。出现「紫」字一律 0 分——KMnO4 过量时溶液才显紫，方向说反了。",
+      "selftest_cases": [
+        {
+          "name": "紫字否决",
+          "answer": "最后半滴后由紫色变为无色，半分钟内不褪色",
+          "want": 0
+        },
+        {
+          "name": "最后一滴≠半滴",
+          "answer": "最后一滴KMnO4加入后由无色变浅红，半分钟内不褪色",
+          "want": 0
+        },
+        {
+          "name": "缺半分钟",
+          "answer": "最后半滴加入后由无色变为浅红色",
+          "want": 0
+        },
+        {
+          "name": "写半分钟后",
+          "answer": "最后半滴后由无色变粉红，半分钟后褪色",
+          "want": 2
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "label": "(4) 氧化还原离子方程式",
+      "max": 2,
+      "type": "ordered",
+      "full_answer": "2MnO4- + 5H2C2O4 + 6H+ = 2Mn2+ + 10CO2 + 8H2O",
+      "note": "判分顺序固定：等号 → 草酸不拆写 → 6 种物质齐 → 配平。靠前的不过直接 0，不再往后判。",
+      "steps": [
+        {
+          "id": "S1",
+          "require_any": [
+            "="
+          ],
+          "reject_any": [
+            "⇌",
+            "→",
+            "≒"
+          ],
+          "fail_score": 0,
+          "why": "必须用等号"
+        },
+        {
+          "id": "S2",
+          "require_all": [
+            "H2C2O4"
+          ],
+          "fail_score": 0,
+          "why": "草酸必须写完整分子式（拆成 C2O4 2- 或 K2C2O4 即物质错）"
+        },
+        {
+          "id": "S3",
+          "require_all": [
+            "MnO4",
+            "H2C2O4",
+            "H+",
+            "Mn2+",
+            "CO2",
+            "H2O"
+          ],
+          "fail_score": 0,
+          "why": "6 种物质不全（漏 H+ 或产物错都算）"
+        },
+        {
+          "id": "S4",
+          "balance": true,
+          "pass_score": 2,
+          "fail_score": 1,
+          "why": "配平"
+        }
+      ],
+      "selftest_cases": [
+        {
+          "name": "用箭头代等号",
+          "answer": "2MnO4- + 5H2C2O4 + 6H+ → 2Mn2+ + 10CO2 + 8H2O",
+          "want": 0
+        },
+        {
+          "name": "草酸拆写",
+          "answer": "2MnO4- + 5C2O42- + 16H+ = 2Mn2+ + 10CO2 + 8H2O",
+          "want": 0
+        },
+        {
+          "name": "完整化学方程式未拆离子",
+          "answer": "2KMnO4 + 5H2C2O4 + 3H2SO4 = 2MnSO4 + 10CO2 + 8H2O + K2SO4",
+          "want": 0
+        },
+        {
+          "name": "漏H+",
+          "answer": "2MnO4- + 5H2C2O4 = 2Mn2+ + 10CO2 + 8H2O",
+          "want": 0
+        },
+        {
+          "name": "配平错[CO2系数12]",
+          "answer": "2MnO4- + 5H2C2O4 + 6H+ = 2Mn2+ + 12CO2 + 8H2O",
+          "want": 1
+        }
+      ]
+    }
+  ]
+}

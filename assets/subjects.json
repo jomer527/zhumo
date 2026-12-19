@@ -1,0 +1,45 @@
+{
+  "_comment": "科目注册表。新增一科 = 加一行，不改任何代码。driver 决定用哪条判分驱动：rule（答案可枚举，脚本定分）/ audit（答案要读，脚本只出事实与上限）。",
+  "bio": {
+    "name": "生物",
+    "rubric": "assets/rubric_bio_r20.json",
+    "driver": "rule",
+    "note": "第20题 12分6空，逐空判定"
+  },
+  "english": {
+    "name": "英语作文",
+    "rubric": "assets/rubric_english_essay_25.json",
+    "driver": "audit",
+    "note": "应用文 25分五档，脚本体检 + 模型定档"
+  },
+  "chem": {
+    "name": "化学",
+    "rubric": "assets/rubric_chem_r17_1.json",
+    "driver": "rule",
+    "note": "17(1) 8分4空，含配平校验与有序判定"
+  },
+  "chem_r15": {
+    "name": "化学 第15题",
+    "rubric": "assets/rubric_chem_r15.json",
+    "driver": "rule",
+    "note": "8空×2=16分；(4)① 两个方程式合为一个空（占两行），靠 blanks[].bboxes 逐行打叉"
+  },
+  "chem_r16": {
+    "name": "化学 第16题",
+    "rubric": "assets/rubric_chem_r16.json",
+    "driver": "rule",
+    "note": "7空×2=14分；含长句表述空，按要点数给部分分"
+  },
+  "chem_r17": {
+    "name": "化学 第17题",
+    "rubric": "assets/rubric_chem_r17.json",
+    "driver": "rule",
+    "note": "7空15分；第(6) 写结构简式，按取代基位置判，须放大读图（见 references/subject_chemistry.md 五）"
+  },
+  "chem_r18": {
+    "name": "化学 第18题",
+    "rubric": "assets/rubric_chem_r18.json",
+    "driver": "rule",
+    "note": "7空14分；Kp 表达式、电极反应式、选项判断"
+  }
+}

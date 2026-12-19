@@ -1,0 +1,68 @@
+{
+  "schema": "zhumo/1",
+  "id": "en-essay-25",
+  "subject": "english",
+  "grade": "高中",
+  "topicNum": "写作,1",
+  "title": "高考英语应用文 / 书面表达（25分，五档）",
+  "driver": "audit",
+  "total": 25,
+  "rulePolicy": "audit 驱动：脚本只出体检事实与硬约束，档位由模型据事实定。词数是硬扣分，结构/要点/衔接是定档上限。",
+  "bands": [
+    {"label": "第一档", "min": 1, "max": 5, "desc": "未完成任务，明显遗漏主要内容，语法单调、错误多，影响理解"},
+    {"label": "第二档", "min": 6, "max": 10, "desc": "未恰当完成，漏主要内容，词汇有限，错误影响理解"},
+    {"label": "第三档", "min": 11, "max": 15, "desc": "基本完成，覆盖主要内容，有错误但不影响理解"},
+    {"label": "第四档", "min": 16, "max": 20, "desc": "较好完成，漏 1-2 个次重点，语言基本准确，有简单衔接"},
+    {"label": "第五档", "min": 21, "max": 25, "desc": "完全完成，覆盖所有要点，语言丰富准确，衔接有效、结构紧凑"}
+  ],
+  "hard_rules": [
+    {
+      "type": "word_count", "min": 80, "max": 120, "deduct": 2,
+      "why": "词数少于 80 或多于 120，按评分标准从总分中减 2 分"
+    },
+    {
+      "type": "paragraphs", "min": 2, "deduct": 0, "ceiling": "第四档",
+      "why": "正文不足 2 段（称呼与署名不计），结构不紧凑，定档不得高于第四档"
+    },
+    {
+      "type": "keywords", "min_hit": 3, "deduct": 0, "ceiling": "第三档",
+      "points": [
+        ["i am writing", "i'm writing", "writing to", "the purpose of", "i would like to invite"],
+        ["/next (mon|tues|wednes|thurs|fri|satur|sun)day/", "/this (mon|tues|wednes|thurs|fri|satur|sun)day/",
+         "next week", "next month", "at the school", "in the school hall", "in the afternoon", "at 3"],
+        ["activity", "we will", "we are going to", "take part", "join us", "will be held", "contest", "competition"],
+        ["look forward", "hear from you", "reply", "yours", "best wishes"]
+      ],
+      "why": "要点覆盖不足（缺 2 组以上），属未完成任务，定档不得高于第三档"
+    },
+    {
+      "type": "connectives", "min": 3, "deduct": 0, "ceiling": "第四档",
+      "list": ["however", "therefore", "besides", "moreover", "in addition",
+               "as a result", "first of all", "finally", "what's more",
+               "on the one hand", "in short", "for example", "above all",
+               "in conclusion", "meanwhile", "so that", "as well as",
+               "not only", "although", "instead"],
+      "why": "连接成分少于 3 处，达不到第五档「有效使用连接成分」的要求"
+    },
+    {
+      "type": "typos", "per": 0.5, "cap": 3,
+      "map": {
+        "recieve": "receive", "seperate": "separate", "occured": "occurred",
+        "enviroment": "environment", "begining": "beginning", "wich": "which",
+        "thier": "their", "becuase": "because", "freind": "friend",
+        "goverment": "government", "succes": "success", "diffrent": "different",
+        "intrest": "interest", "studing": "studying", "writting": "writing",
+        "tommorrow": "tomorrow", "untill": "until", "adress": "address"
+      },
+      "why": "拼写错误按评分标准酌情扣分（每处 0.5，最多 3 分）"
+    },
+    {
+      "type": "sentence_len", "min_avg": 8, "max_avg": 26,
+      "why": "平均句长过低说明句式单调，过高说明长句堆叠、可读性差"
+    },
+    {
+      "type": "punct", "deduct": 0.5,
+      "why": "正文段末缺标点，影响语言准确性判定"
+    }
+  ]
+}
