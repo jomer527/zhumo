@@ -4,6 +4,13 @@
   "mode": "cua",
   "note": "2026-12 批第20题 651 份实测坐标。坐标是「按顺序试」的候选列表，不是唯一值——面板换布局时第一组会点空，第二组能中。",
   "viewport": [1600, 900],
+  "auth": {
+    "login_markers": ["url:login", "url:passport", "url:signin", "url:sso", "text:扫码登录", "text:验证码登录", "text:账号登录"],
+    "ready_markers": [],
+    "wait_login_sec": 300
+  },
+  "selectors": {},
+  "selectors_note": "online_browser.py 用的 DOM 选择器（在真实阅卷页 F12 核实后再填）：answer_img / student_id / score_input / detail_input / submit_btn。空着就退回 actions 里的坐标，且学号一致与翻页校验会被跳过。",
   "actions": {
     "input": [[1545, 210], [1557, 216]],
     "submit": [[1580, 332], [1571, 334]],

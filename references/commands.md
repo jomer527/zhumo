@@ -48,9 +48,17 @@ python scripts/online.py commit --work ./work --uc paper01    # 过闸，不放�
 python scripts/online.py fix    --work ./work --uc paper01 \
         --score 10 --blank 2 --why "第2空原卷写的是种间竞争"
 python scripts/online.py selftest
-# 内置浏览器提交助手（默认 dry-run；加 --yes 才真正打开 Edge 点提交）
+# 内置浏览器提交助手（单份；默认 dry-run；加 --yes 才真正打开 Edge 点提交）
 python scripts/online_submit.py run --work ./work --uc paper01 \
         --url "https://<阅卷页>" --adapter yjzhixue
+# 线上内核 online_browser（常驻浏览器 + 单步命令；先一个终端 serve，再在另一个终端跑 status/capture/submit/stop）
+python scripts/online_browser.py serve   --work ./work --adapter yjzhixue --url "https://<阅卷页>"
+python scripts/online_browser.py status  --work ./work                        # 登录态 + 当前卷学号
+python scripts/online_browser.py capture --work ./work                        # → work/inbox/<学号>.png
+python scripts/online_browser.py submit  --work ./work --uc <学号>             # 过闸+学号一致 → 填分 → 点一次 → 验翻页
+python scripts/online_browser.py stop    --work ./work
+python scripts/online_browser.py doctor  --adapter yjzhixue --url "https://<阅卷页>"   # 环境+登录态体检
+python scripts/online_browser.py selftest                                     # mock 阅卷页全流程自测
 
 # ---- 线下通道 paper（整页切块、本地出分）----
 python scripts/paper.py qc     --dir ./cards --layout layout.json           # 先筛坏卡

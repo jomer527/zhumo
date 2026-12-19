@@ -2,6 +2,18 @@
 
 版本号写在 `SKILL.md` frontmatter 的 `version` 字段里。
 
+## 3.2.0 — 2026-12-19
+
+- 新增 `scripts/online_browser.py`：线上内核（常驻浏览器 + 单步命令）。
+  - 会话层 `serve`：独立持久 profile 或 `--cdp` 接管已开 Edge；按 `adapter.auth` 的 `login_markers` / `ready_markers` 判定登录态，`LOGIN_REQUIRED` 时在同一窗口等人扫码（每 2 秒轮询，最多 `wait_login_sec`）；URL 只给一次，记在 `work/session.json`。
+  - 取卷层 `capture`：`selectors.answer_img` DOM 截图 → `actions.clip` → 视口；`uc` 取 `selectors.student_id` 页面学号（无选择器则 `auto-0001`），记 `work/inbox/index.jsonl`。
+  - 提交层 `submit`：过闸（READY）+ 同 `uc` 重复提交拦截（`ALREADY_SUBMITTED`）+ 学号一致校验（`STUDENT_MISMATCH`）+ 只点一次 + 等学号变化（未变化记 `UNKNOWN` 且继续阻止重复提交）；三张截图与结论写 `work/submitlog.jsonl`。
+  - `doctor`（环境 + 登录态体检）、`selftest`（本地 mock 阅卷页 16 项自测，不碰真平台）。
+- `assets/adapter_yjzhixue.json`：新增 `auth`（登录探针配置）与 `selectors` 占位（空着退回坐标，学号一致与翻页校验跳过，填了才生效）。
+- 文档：`references/channel_online.md` 增「常驻内核」段；`references/commands.md` 增 `online_browser.py` 命令；`references/architecture.md`、`references/setup-guide.md`、`skill-dependencies.json`、`check_environment.py`、`SKILL.md`（含目录树：脚本 15 → 16）同步提及。
+- 新增「使用引导（智能体读）」与触发词（`朱墨怎么用`、`使用说明`、`帮我阅卷`）：`SKILL.md` 顶部、`README.md` 的「装好之后先说什么」、`install.ps1` 装完回显。
+- 仓库层：`README.md`、`install.ps1`、`LICENSE`（MIT）、`.gitignore`；`github/` 为发布副本（对应 GitHub 仓库 jomer527/zhumo）。
+
 ## 3.1.0 — 2026-12-19
 
 - `scripts/audit_strike.py`：取消「仅 1 分空」限制——R1（相反词并存）、R2（多候选答案）改为对满分 ≤2 的空全部生效；满分 >2 的空仍整条跳过。规则版本 `strike-audit-v1` → `strike-audit-v2`。

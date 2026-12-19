@@ -38,7 +38,7 @@
           "安装 Python 3.9 或更高版本（官方安装包，Windows 勾选 Add python.exe to PATH）。",
           "在命令行运行：python -m pip install pymupdf pillow numpy",
           "进入 Skill 目录运行：python scripts/check_environment.py，检查 overall 状态。",
-          "如需线上自动提交，运行 python -m pip install playwright；首次打开独立 Edge 登录目录并手动登录阅卷页。"
+          "如需线上自动提交（online_submit.py / online_browser.py），运行 python -m pip install playwright；首次打开独立 Edge 登录目录并手动登录阅卷页。"
         ],
         "verify": "python scripts/check_environment.py 输出 overall=ready（或仅缺可选库时 partial）；python scripts/grader.py selftest 全部通过。",
         "security": "仅从 python.org 与 PyPI 官方源安装；脚本只读、不联网、不读取或保存凭据，不需要管理员权限。",
@@ -103,7 +103,7 @@
           "user_input": "本机 Edge 已登录的阅卷页；或用户手填提交",
           "limitations": "不能自动填分与点击提交，需人工核对；未验证",
           "evidence_label": "未验证",
-          "recovery": "pip install playwright 并确认 Edge / 登录态后重跑 online_submit.py；页面改版时更新适配坐标",
+          "recovery": "pip install playwright 并确认 Edge / 登录态后重跑 online_submit.py 或重启 online_browser.py serve；页面改版时更新适配坐标 / 选择器",
           "stop_condition": "无法登录或页面结构不可用且不能人工提交"
         }
       ]
@@ -167,7 +167,7 @@
       "user_input": "本机 Edge 已登录的阅卷页；或用户手填提交",
       "limitations": "不能自动填分与点击提交，需人工核对；未验证",
       "evidence_label": "未验证",
-      "recovery": "pip install playwright 并确认 Edge / 登录态后重跑 online_submit.py；页面改版时更新适配坐标",
+      "recovery": "pip install playwright 并确认 Edge / 登录态后重跑 online_submit.py 或重启 online_browser.py serve；页面改版时更新适配坐标 / 选择器",
       "stop_condition": "无法登录或页面结构不可用且不能人工提交"
     }
   ]

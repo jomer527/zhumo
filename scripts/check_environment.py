@@ -47,8 +47,8 @@ def build_report():
         {"id": "pymupdf", "ok": has_pdf, "detail": "PyMuPDF（PDF 渲染 / 切图 / 批注）", "required": False},
         {"id": "pillow", "ok": has_pil, "detail": "Pillow（PNG / JPG 图像处理）", "required": False},
         {"id": "numpy", "ok": has_np, "detail": "NumPy（灰度统计 / 涂卡）", "required": False},
-        {"id": "playwright", "ok": has_pw, "detail": "Playwright（本 skill 线上提交助手）", "required": False},
-        {"id": "edge", "ok": has_edge, "detail": "Microsoft Edge（线上提交助手使用的浏览器）", "required": False},
+        {"id": "playwright", "ok": has_pw, "detail": "Playwright（线上提交助手 / 线上内核）", "required": False},
+        {"id": "edge", "ok": has_edge, "detail": "Microsoft Edge（线上提交助手 / 内核使用的浏览器）", "required": False},
     ]
     missing = [c["id"] for c in checks if not c["ok"] and not c["required"]]
     capabilities = {

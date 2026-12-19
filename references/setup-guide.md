@@ -10,9 +10,9 @@
 | PyMuPDF（pip 包 `pymupdf`） | runtime 可选库 | 否 | PDF 渲染、切图、涂卡扫描、批注 PDF | `check_environment.py` 的 `pymupdf` 项 | 改用图片裁图、手填答案串、只出文本 |
 | Pillow（pip 包 `pillow`） | runtime 可选库 | 否 | PNG/JPG 处理、批注叠图 | `check_environment.py` 的 `pillow` 项 | 不出图，保留文本结果 |
 | NumPy（pip 包 `numpy`） | runtime 可选库 | 否 | 涂卡灰度统计、图像阵列运算 | `check_environment.py` 的 `numpy` 项 | 手填答案串 |
-| Playwright + Edge（`pip install playwright` + 系统 Edge） | runtime 可选库 | 否 | `online_submit.py` 自动填分并提交 | `check_environment.py` 的 `playwright` 项 | 用 `online.py commit` 打印得分/明细，人工在阅卷页提交 |
+| Playwright + Edge（`pip install playwright` + 系统 Edge） | runtime 可选库 | 否 | `online_submit.py` / `online_browser.py` 自动填分并提交 | `check_environment.py` 的 `playwright` 项 | 用 `online.py commit` 打印得分/明细，人工在阅卷页提交 |
 
-线上平台提交可选 `scripts/online_submit.py`（基于本机 Edge + Playwright 的浏览器提交助手，需要 `pip install playwright` 与本机已登录的阅卷页）。未安装 Playwright 时仍可本地判分并输出单份成绩与提交清单，由操作者在平台页面手动提交或回评。
+线上平台提交可选 `scripts/online_submit.py`（单份，基于本机 Edge + Playwright 的浏览器提交助手）或 `scripts/online_browser.py`（常驻线上内核：`serve` 起一次浏览器，`capture` / `submit` 单步驱动）——两者都需要 `pip install playwright` 与本机已登录的阅卷页。未安装 Playwright 时仍可本地判分并输出单份成绩与提交清单，由操作者在平台页面手动提交或回评。
 
 ## 安装步骤（Windows / macOS / Linux 通用）
 
@@ -25,7 +25,7 @@
    ```bash
    python -m pip install playwright
    ```
-   首次提交时加 `--yes` 打开独立登录目录（默认 `~/.workbuddy/zhumo-edge-profile`），在打开的 Edge 窗口手动登录阅卷页；之后复用该目录登录态。
+   首次提交时加 `--yes`（或 `online_browser.py serve`）打开独立登录目录（默认 `~/.workbuddy/zhumo-edge-profile`），在打开的 Edge 窗口手动登录阅卷页；之后复用该目录登录态。
 4. 进入本 Skill 目录运行环境检查：
    ```bash
    python scripts/check_environment.py
@@ -60,10 +60,10 @@
 | paper-split | 缺 PyMuPDF/Pillow/NumPy 或 PDF 打不开 | 改用手动裁图（JPG/PNG） | 上传裁图或安装依赖 | 无自动切图与质检；未验证 | `pip install pymupdf pillow numpy` 后重检 | 无依赖且无图 |
 | choice-scan | 缺 PyMuPDF/NumPy 或版式无定位块 | 用户手填每份答案串 | 提供答案串或涂卡图 | 无法自动质检，人工抽查；未验证 | 安装依赖后重跑 | 无数据且无法人工识别 |
 | output | 缺 PyMuPDF/Pillow 或字体缺失 | 只出成绩单 Markdown/CSV | 安装依赖或确认纯文本 | 无批注 PDF，文本完整；未验证 | 安装后重跑 output.py | 必须批注 PDF 且依赖不可用 |
-| online-submit | 缺 Playwright / Edge / 登录态，或页面改版 | 用 `online.py commit` 打印得分与明细，人工在阅卷页提交 | 登录阅卷页并按页面手动提交 | 不能自动提交，需人工核对；未验证 | `pip install playwright` 后重跑 `online_submit.py`；页面改版则更新适配坐标 | 无法登录或页面结构不可用且不能人工提交 |
+| online-submit | 缺 Playwright / Edge / 登录态，或页面改版 | 用 `online.py commit` 打印得分与明细，人工在阅卷页提交 | 登录阅卷页并按页面手动提交 | 不能自动提交，需人工核对；未验证 | `pip install playwright` 后重跑 `online_submit.py` / 重启 `online_browser.py serve`；页面改版则更新适配坐标 / 选择器 | 无法登录或页面结构不可用且不能人工提交 |
 
 ## 常见问题
 
 - **PyMuPDF 导入失败**：确认安装的是 `pymupdf`（新版模块名为 `pymupdf`，旧导入名 `fitz` 也可用）。
 - **批注 PDF 中文缺字**：检查系统字体（本 Skill 默认使用 Windows 黑体 `msyhbd.ttc`/`simsun.ttc`）；缺失时改用文本成绩单，或在支持该字体的环境运行。
-- **线上交分**：先在本地判出单份成绩，用 `online_submit.py` 填入并提交（未装 Playwright 或不想自动提交时，用 `online.py commit` 打印的分数/明细手动提交）；平台失败不影响本地结果，回评改分用 `online.py fix` 留痕。
+- **线上交分**：先在本地判出单份成绩，用 `online_submit.py`（单份）或 `online_browser.py`（常驻内核 `serve` → `capture` / `submit`）填入并提交（未装 Playwright 或不想自动提交时，用 `online.py commit` 打印的分数/明细手动提交）；平台失败不影响本地结果，回评改分用 `online.py fix` 留痕。

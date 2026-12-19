@@ -1,13 +1,25 @@
 ---
 name: zhumo
-version: 3.1.0
-description: "高中多科阅卷（生物/化学/英语作文等）：逐空判分或整体定档；支持线上平台一题一份、线下答题卡整页切块两条通道，输出单份成绩、成绩单或批注卷。共用判分核与账本，支持四种识图法、评分标准生成 SOP、对账闸门与统计导出。触发：批改、阅卷、判分、评分、交分、回评、答题卡、扫描件、切图、成绩单、批注卷、双读、评分标准生成、化学方程式、配平、英语作文、读后续写等。"
+version: 3.2.0
+description: "高中多科阅卷（生物/化学/英语作文等）：逐空判分或整体定档；支持线上平台一题一份、线下答题卡整页切块两条通道，输出单份成绩、成绩单或批注卷。共用判分核与账本，支持四种识图法、评分标准生成 SOP、对账闸门与统计导出。触发：批改、阅卷、判分、评分、交分、回评、答题卡、扫描件、切图、成绩单、批注卷、双读、评分标准生成、化学方程式、配平、英语作文、读后续写、朱墨怎么用、使用说明、帮我阅卷 等。"
 metadata:
   display_name: "朱墨 · 高中多科阅卷"
   display_description: "高中多科阅卷综合体：线上改卷与线下答题卡两条通道；共用判分核（rule 逐空 / audit 定档）与账本，学科靠 rubric 插拔；支持四种识图法、评分标准生成 SOP、对账闸门与统计导出；内置生物、化学、英语作文评分标准。"
 ---
 
 # 朱墨 · 高中多科阅卷
+
+## 使用引导（智能体读）
+
+**在某次对话里第一次触发本技能，或用户问「朱墨怎么用 / 使用说明 / 能干什么」时，先用不超过 5 行向用户交代，再进入正文流程：**
+
+1. **名字**：朱笔定分，墨笔批注——朱墨既判分，也批注（成绩单 / 批注卷）。
+2. **要准备**：试卷（可选，推荐）+ 参考答案（必需）+ 评分标准（可选，推荐）；线上平台题另给已登录的阅卷页地址。
+3. **两条通道**：`online` 线上平台一题 × 多份；`paper` 线下答题卡整页切块。
+4. **直接说**：「帮我批改这份卷，这是答案和评分标准」就能开始；拿不准路线就回答「五问定路线」。
+5. **能拿走**：成绩单（Markdown）、批注卷 PDF，或只出 CSV 统计；开批前先跑 `python scripts/check_environment.py` 看环境状态（ready / partial / needs_setup）。
+
+---
 
 ## 一句话
 
@@ -83,13 +95,13 @@ metadata:
 - 整体定档的写作题（英语应用文/读后续写、语文作文、生物长句表述）
 - 批量阅卷、回评改分、得分率分析、未命中审计
 - 判完要交出去：出成绩单（含批注与复习建议），或在原卷 PDF 上打红叉合成批注卷
-- 要接平台交分：`online` 通道带闸门、提交动作清单与可选的浏览器提交助手 `online_submit.py`
+- 要接平台交分：`online` 通道带闸门、提交动作清单与可选的浏览器提交助手 `online_submit.py`（单份）／常驻线上内核 `online_browser.py`（serve / capture / submit 单步驱动）
 
 **不用**：
 - 单篇作文求诊断/润色、不要求批量阅卷 → 不在本 skill 范围
 - 平台账号登录态维护、平台改版排障 → 本 skill 只做到「判分 + 过闸 + 提交动作（含可选浏览器助手）」，页面登录与异常由操作者处理
 
-> 分工：**朱墨决定「给几分」并给出提交闸门；平台页面的提交动作由 `online_submit.py`（可选，需本机浏览器）或操作者本人完成。**
+> 分工：**朱墨决定「给几分」并给出提交闸门；平台页面的提交动作由 `online_submit.py` / `online_browser.py`（可选，需本机浏览器）或操作者本人完成。**
 
 ---
 
@@ -121,7 +133,7 @@ metadata:
 | | 整体 | `driver: audit` |
 | 3. 标准能写成白名单/数值/组合吗？ | 能 | `rule` |
 | | 不能（要看表达质量） | `audit` |
-| 4. 要不要交到平台？ | 要 | `online` + 用 `online_submit.py` 提交（见 `references/channel_online.md`） |
+| 4. 要不要交到平台？ | 要 | `online` + 用 `online_submit.py`（单份）或 `online_browser.py capture/submit`（常驻内核）提交（见 `references/channel_online.md`） |
 | | 不要 | `paper` 出分，或只出 CSV 与统计 |
 | 5. 判完怎么交出去？ | 要一份能读的成绩单（分数 + 批注 + 复习建议） | `output.py report` |
 | | 要在答题卡上标错，给学生或家长看 | `output.py mark` |
@@ -296,7 +308,7 @@ A 面第一页的 `9/30` 会以为整卷满分只有 30。
 ③ A 轮：grader.py rule ──► suite.py put --pass A
 ④ B 轮：独立再看一遍图，自己转录、自己判 ──► put --pass B
 ⑤ gate：一致 → READY；不一致 → 回图只看争议空 → put --pass C --note 理由
-⑥ commit：过闸 → 生成提交内容；`online_submit.py` 打开阅卷页自动填入并提交（或操作者手动提交）
+⑥ commit：过闸 → 生成提交内容；`online_browser.py submit`（常驻内核：学号一致 + 只点一次 + 验翻页）或 `online_submit.py run` 打开阅卷页填入并提交（或操作者手动提交）
 ⑦ 收尾：pace 看速度、todo 清分歧、audit 查规则漏写法
 ```
 
@@ -432,7 +444,7 @@ python scripts/grader.py selftest
 ```
 zhumo/
 ├── SKILL.md                      本文件：五问路由、铁律、命令
-├── CHANGELOG.md                  版本记录（当前 3.1.0）
+├── CHANGELOG.md                  版本记录（当前 3.2.0）
 ├── skill-dependencies.json       依赖清单与功能降级矩阵
 ├── scripts/
 │   ├── grader.py                 判分核（学科相关）
@@ -441,7 +453,8 @@ zhumo/
 │   ├── suite.py                  工程壳（账本/闸门/审计/统计，两条通道共用）
 │   ├── reconcile.py              判分对账闸门：拿转录重跑规则对账，分≠账本 exit 4（铁律 20）
 │   ├── online.py                 线上通道：适配配置/速度/待办/交分/回评
-│   ├── online_submit.py          线上提交助手：按适配坐标填入得分并点一次提交
+│   ├── online_submit.py          线上提交助手：按适配坐标填入得分并点一次提交（单份）
+│   ├── online_browser.py         线上内核：常驻浏览器 serve / status / capture / submit / stop / doctor
 │   ├── paper.py                  线下通道：自动找框/切块/质检/跨页拼接/整卷汇总
 │   ├── output.py                 输出端：成绩单 / 批注卷 / 卷面布局 / 框位确认
 │   ├── inkbox.py                 按墨迹包络定切分框（跨页取分位）
@@ -452,7 +465,7 @@ zhumo/
 │   └── dualread.py               最严格识别档：双读 clean 归一化 / 冲突清单 / CER 评分
 ├── assets/
 │   ├── subjects.json             科目注册表（科目键 → rubric）
-│   ├── adapter_yjzhixue.json     平台坐标适配（候选坐标 + 已知坑）
+│   ├── adapter_yjzhixue.json     平台坐标适配（候选坐标 + 已知坑 + auth 登录探针 + selectors 占位）
 │   ├── rubric_bio_r20.json       生物 第20题（rule，12分6空）
 │   ├── rubric_chem_r15..r18.json 化学各题 rubric（含配平 / 有序 / 结构式）
 │   └── rubric_english_essay_25.json 英语应用文（audit，25分5档）
@@ -466,7 +479,7 @@ zhumo/
     ├── dual-read-adjudication.md 最严格识别档：双读隔离 + 冲突裁定（含子代理提示词）
     ├── rubric-spec.md            字段全集（写新标准必读）
     ├── incidents.md              事故台账：每条规则背后的真实事故
-    ├── channel_online.md         线上通道细则（速度地板、提交纪律、坐标处置、提交助手）
+    ├── channel_online.md         线上通道细则（速度地板、提交纪律、坐标处置、提交助手与线上内核）
     ├── channel_paper.md          线下通道细则（比例模板、自动找框、跨页拼接、三类切图错误）
     ├── channel_output.md         输出端细则（符号体系、叉对齐、跨面总分、批量出件）
     ├── subject_biology.md        生物判分细则

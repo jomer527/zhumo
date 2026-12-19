@@ -92,8 +92,12 @@ try {
     $verLine = Select-String -LiteralPath (Join-Path $Dest "SKILL.md") -Pattern '^version:\s*(.+)$' | Select-Object -First 1
     $ver = if ($verLine) { $verLine.Matches[0].Groups[1].Value.Trim() } else { "未知" }
     Write-Host ""
-    Write-Host "已安装 zhumo -> $Dest"
+    Write-Host "朱墨（朱笔定分，墨笔批注）已装好 -> $Dest"
     Write-Host "版本: $ver"
+    Write-Host ""
+    Write-Host "怎么用: 把「参考答案（必需）+ 试卷 / 评分标准（可选，推荐）」发给对话，说「帮我批改这份卷」就能开始；"
+    Write-Host "        或问「朱墨怎么用」看使用引导（五问定路线）；线上平台题另给已登录的阅卷页地址。"
+    Write-Host "开批前可先自检: python scripts/check_environment.py"
 }
 finally {
     if ($tmp -and (Test-Path -LiteralPath $tmp)) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }

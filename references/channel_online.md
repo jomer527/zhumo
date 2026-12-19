@@ -55,9 +55,18 @@ put A/B ──► gate ──► commit ──► 平台 cycle
 
 **`commit` 不放行就绝不交。** 没有「差不多」「先交了再说」这个选项——交出去的分只能靠回评改，而回评的成本是重新找到那份卷。
 
-## 二·五、提交动作：内置 `online_submit.py`（可选）
+## 二·五、提交动作：`online_submit.py`（单份）与 `online_browser.py`（常驻内核）
 
-过闸后，用本 skill 自带的提交助手把这一份填进阅卷页：
+两个工具，二选一：
+
+- **`online_submit.py run`**：单份、每次重开一次浏览器（轻量，适合偶尔交一份或人工逐份审核）。
+- **`online_browser.py`**：常驻一个 Edge 进程 + 单步命令 `serve / status / capture / submit / stop`（适合连批几百份；不用每份重开浏览器，还带学号一致与翻页校验）。
+
+两者都要求：`python -m pip install playwright` + 本机 Microsoft Edge；首次用 `--profile` 指向的目录手动登录阅卷页（之后复用登录态）。默认都**不盲点**。
+
+### 单份：`online_submit.py run`
+
+过闸后，把一份卷填进阅卷页：
 
 ```bash
 # 1) 先 dry-run：只打印计划，不打开浏览器、不点任何东西
@@ -69,10 +78,33 @@ python scripts/online_submit.py run --work ./work --uc paper01 \
         --url "https://<阅卷页>" --adapter yjzhixue --yes
 ```
 
-- 前置：`python -m pip install playwright`；本机 Microsoft Edge；首次用 `--profile` 指向的目录手动登录阅卷页（之后复用登录态）。
 - 它只做「填得分 → 点一次提交 → 截图」：不循环、不自动取下一份、不改分；提交前/后截图存在 `--shots` 目录（默认 `work/submit_shots/`），人工核对页面确实翻到下一份。
 - 默认 dry-run；没有 `--yes` 绝不点击。找不到输入框/提交按钮时直接停手，不盲点。
 - 没装 Playwright 或页面改版时，用 `online.py commit` 打印的得分与明细在阅卷页手动提交；提交后再跑 `online.py todo` 看剩余与分歧。
+
+### 常驻内核：`online_browser.py`（serve + 单步命令）
+
+```bash
+# 终端 A：常驻（首次带 --url，之后记在 work/session.json 不用再给；未登录会在窗口里等你扫码）
+python scripts/online_browser.py serve --work ./work --adapter yjzhixue --url "https://<阅卷页>"
+
+# 终端 B：单步
+python scripts/online_browser.py status  --work ./work     # 登录态 + 当前卷学号
+python scripts/online_browser.py capture --work ./work     # 截当前卷 → work/inbox/<学号>.png
+#   （中间照常：判分、suite put A/B、online.py gate）
+python scripts/online_browser.py submit  --work ./work --uc <学号>
+python scripts/online_browser.py stop    --work ./work
+
+# 体检（临时开一次浏览器）与自测（本地 mock 阅卷页，不碰真平台）
+python scripts/online_browser.py doctor --adapter yjzhixue --url "https://<阅卷页>"
+python scripts/online_browser.py selftest
+```
+
+- **会话层 `serve`**：独立持久 profile（默认 `~/.workbuddy/zhumo-edge-profile`）或 `--cdp http://127.0.0.1:9222` 接管已开的 Edge。按 `adapter.auth` 的 marker 判登录态（语法 `url:` / `text:` / `selector:`）：命中 `login_markers` → `LOGIN_REQUIRED`，在同一窗口里每 2 秒检查一次、最多等 `wait_login_sec`；命中 `ready_markers` → `READY`；都没命中 → `UNKNOWN`（警告后继续）。单步命令走本地 `127.0.0.1` 的 HTTP 端口（端口写进 `work/session.json`）。
+- **取卷层 `capture`**：优先 `selectors.answer_img` DOM 截图 → 退回 `actions.clip` 坐标 → 再退回整视口；`uc` 取 `selectors.student_id` 页面学号（没配则 `auto-0001`）。索引记 `work/inbox/index.jsonl`。
+- **提交层 `submit`**：依次拦——没过闸（`NOT_READY`）／该 `uc` 已有 `OK|UNKNOWN` 提交记录（`ALREADY_SUBMITTED`，防连点）／页面学号与 `uc` 不符（`STUDENT_MISMATCH`）。只点一次提交，然后等学号变化：变了记 `OK`（`next_uc` 为下一份学号）；没变记 `UNKNOWN`，继续阻止重复提交，看 `submit_shots/` 里的 after 截图人工核对。三张截图与结论写 `work/submitlog.jsonl`。
+- **适配 v2 字段**：`auth`（`login_markers` / `ready_markers` / `wait_login_sec`）与 `selectors`（`answer_img` / `student_id` / `score_input` / `detail_input` / `submit_btn`）。`selectors` 空着就走回 `actions` 坐标，同时学号一致与翻页校验会被跳过（结果里 `guard: skipped`）；选择器要在真实阅卷页 F12 核实后再填。
+- 没装 Playwright 或页面改版时，退回 `online_submit.py` 或 `online.py commit` 手动提交。
 
 ---
 
