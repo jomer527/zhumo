@@ -2,7 +2,7 @@
 
 **朱笔定分，墨笔批注。** 一套面向高中多科阅卷的 Agent 技能（Skill）：给「试卷 + 参考答案 + 评分标准」，按统一口径逐空判分或整体定档，并输出成绩单、批注卷。
 
-> 当前版本：**3.4.0**（见 [CHANGELOG.md](CHANGELOG.md)；版本号同时记在 `SKILL.md` 的 `version` 字段）
+> 当前版本：**3.4.1**（见 [CHANGELOG.md](CHANGELOG.md)；版本号同时记在 `SKILL.md` 的 `version` 字段）
 
 ## 它能做什么
 
