@@ -373,7 +373,7 @@ def selftest():
     # 5) 页码解析
     chk("页码解析", _parse_pages("1-3,5", 10) == [0, 1, 2, 4])
     print("自测 %d 条" % ok)
-    return 0 if ok == 21 else 1
+    return 0 if ok == 22 else 1
 
 
 def _arg(argv, name, default=None):

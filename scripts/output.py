@@ -6,6 +6,7 @@
 
     report  普通模式：逐题分 + 总分 + 学科针对性批注 + 复习建议（Markdown）
     mark    智能批改：批注层 PDF（✗ / ⍻ / 分段分 / 卷首总分）→ 与答题卡合成
+    review  复核工作台：待复核格 + 人工改分记录 + 逐题争议排行 + 每份卷状态（只读账本）
     plan    从 rubric 生成卷面布局骨架（bbox 留空，等人填）
 
 为什么输出端也要独立成一层：判分核只回答「这一空几分」，它不知道
@@ -42,18 +43,24 @@
     # 开批前的框位确认件（判断框有没有切在字上，只能看图）
     python output.py preview --paper 卡.pdf --layout layout.json --pages 1-3 --out 框位.pdf
 
+    # 复核工作台：只读账本，不改分、不重算（可给多个 --work / --ledger）
+    python output.py review --work ./work --out 复核清单.md
+    python output.py review --work ./work15 --work ./work17 --out 复核清单.md
+    python output.py review --ledger ./cut/ledger.jsonl --top 20
+
     # 多页扫描件 / 手写 plan
     python output.py mark   --paper s1.jpg --paper s2.jpg --plan plan.json --dpi 300
     python output.py plan   --rubric assets/rubric_bio_r20.json --paper 卡.jpg
     python output.py selftest
 
-退出码：0 正常 / 4 拒做（plan 有问题、页码越界、没给答题卡）
+退出码：0 正常 / 4 拒做（plan 有问题、页码越界、没给答题卡、review 没给账本）
 """
 
 import json
 import os
 import re
 import sys
+from collections import Counter
 from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1004,6 +1011,412 @@ def cmd_report(plan, ledger_paths, out_path=None):
         open(out_path, "w", encoding="utf-8").write(md)
         print("OK 成绩单 → %s（%g/%g，得分率 %.1f%%）"
               % (out_path, res["got"], res["max"], res["rate"] * 100))
+    else:
+        print(md)
+    return 0, ""
+
+
+# ================================================================ review（复核工作台）
+
+def _load_json_file(path):
+    if path and os.path.exists(path):
+        try:
+            return json.load(open(path, encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+    return None
+
+
+def _load_jsonl_file(path):
+    out = []
+    if path and os.path.exists(path):
+        for line in open(path, encoding="utf-8"):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return out
+
+
+def _md(v):
+    return str("" if v is None else v).replace("|", "\\|").replace("\n", " ").strip()
+
+
+def _num(v):
+    if v is None:
+        return "—"
+    try:
+        return "%g" % float(v)
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def _last_pass(recs, pas):
+    """同一轮多条（--force 回评）时取最后一条：账本语义是后写覆盖前写。"""
+    same = [r for r in recs if r.get("pass") == pas]
+    if not same:
+        return None
+    return sorted(same, key=lambda r: str(r.get("ts") or ""))[-1]
+
+
+def _meta_blank_max(meta, bid):
+    rp = (meta or {}).get("rubric")
+    if not rp:
+        return None
+    p = rp if os.path.isabs(rp) else os.path.join(ROOT, rp)
+    rub = _load_json_file(p)
+    if isinstance(rub, dict):
+        for b in rub.get("blanks", []):
+            if str(b.get("id")) == str(bid):
+                return b.get("max")
+    return None
+
+
+def _work_bundle(path):
+    """一个工作目录（或直接给 ledger.jsonl 文件）→ 复核所需的全部素材。"""
+    p = os.path.abspath(path)
+    if os.path.isdir(p):
+        work_dir, ledger_file = p, os.path.join(p, "ledger.jsonl")
+    else:
+        work_dir, ledger_file = os.path.dirname(p), p
+    meta = _load_json_file(os.path.join(work_dir, "meta.json")) or {}
+    title = (meta.get("title") or meta.get("name") or meta.get("id")
+             or (("第%s题" % meta["topicNum"]) if meta.get("topicNum") else None)
+             or os.path.basename(work_dir) or "账本")
+    return {
+        "dir": work_dir,
+        "ledger": ledger_file,
+        "exists": os.path.exists(ledger_file),
+        "recs": _read_ledger(ledger_file) if os.path.exists(ledger_file) else [],
+        "meta": meta,
+        "title": str(title),
+        "fixlog": _load_jsonl_file(os.path.join(work_dir, "fixlog.jsonl")),
+        "strike": _load_json_file(os.path.join(work_dir, "strike_audit.json")),
+    }
+
+
+def _review_item(level, work, uc, blank, score, mx, reason, note=""):
+    return {"level": level, "work": work, "uc": str(uc), "blank": str(blank),
+            "score": score, "max": mx, "reason": reason, "note": note or ""}
+
+
+def analyze_work(b):
+    """一个工作目录 → 复核队列 + 人工改分 + 逐题争议 + 每份卷状态。
+
+    只读账本与它的旁路文件（meta.json / fixlog.jsonl / strike_audit.json），
+    不重算分：最终分与状态一律走 `_verdict` / `_pick_rec`，和 report 同一口径。
+    """
+    recs = b["recs"]
+    meta = b.get("meta") or {}
+    title = b["title"]
+    total = meta.get("total")
+    dual = any(r.get("pass") == "B" for r in recs)
+    total_s = _num(total) if total is not None else "—"
+
+    def blank_mx(bid):
+        v = _meta_blank_max(meta, bid)
+        return _num(v) if v is not None else "—"
+
+    by_uc = {}
+    for r in recs:
+        by_uc.setdefault(str(r.get("uc")), []).append(r)
+
+    queue, roster, fixes = [], [], []
+    blank_disputes = Counter()
+    st_count = {"READY": 0, "WAIT": 0, "CONFLICT": 0, "NONE": 0, "problem": 0, "low": 0}
+
+    for uc, rs in by_uc.items():
+        rs = sorted(rs, key=lambda r: str(r.get("ts") or ""))
+        st, sc, why = _verdict(rs)
+        rec = _pick_rec(rs)
+        final = sc if sc is not None else (rec or {}).get("score")
+        st_count[st] = st_count.get(st, 0) + 1
+        status_cn = {"READY": "已定", "CONFLICT": "有分歧",
+                     "WAIT": "待核" if dual else "已判", "NONE": "未判"}.get(st, st)
+        marks = []
+
+        a = _last_pass(rs, "A")
+        bp = _last_pass(rs, "B")
+        c = _last_pass(rs, "C")
+
+        # 1) 有分歧（CONFLICT）：能定位到空就逐空列 A/B 分差，定位不到再列整份
+        if st == "CONFLICT":
+            marks.append("有分歧")
+            listed = 0
+            if a and bp and isinstance(a.get("tags"), dict) and isinstance(bp.get("tags"), dict):
+                keys = sorted(set(a["tags"]) | set(bp["tags"]),
+                              key=lambda x: (len(str(x)), str(x)))
+                for bid in keys:
+                    av, bv = a["tags"].get(bid), bp["tags"].get(bid)
+                    if av is None and bv is None:
+                        continue
+                    if av is not None and bv is not None and abs(float(av) - float(bv)) < 1e-6:
+                        continue
+                    cv = (c.get("tags") or {}).get(bid) if c else None
+                    queue.append(_review_item(
+                        "必看", title, uc, bid,
+                        "A %s / B %s" % (_num(av), _num(bv)), blank_mx(bid),
+                        "A/B 分歧%s" % (("；C 裁 %s" % _num(cv)) if cv is not None else "，未裁"),
+                        (c or {}).get("note") or ""))
+                    blank_disputes[str(bid)] += 1
+                    listed += 1
+            if not listed:
+                queue.append(_review_item(
+                    "必看", title, uc, "—", _num(final), total_s,
+                    "有分歧：%s" % why, (rec or {}).get("note") or ""))
+
+        # 2) 双轮/双读流程里只跑了一轮（WAIT）；单轮线下 WAIT 是常态，不进队列
+        if st == "WAIT" and dual:
+            marks.append("待核")
+            reason = "待核：%s" % why
+            if rec and rec.get("conf") == "low":
+                marks.append("低置信")
+                st_count["low"] += 1
+                reason += "；confidence=low"
+            queue.append(_review_item(
+                "建议看", title, uc, "—", _num(final), total_s, reason,
+                (rec or {}).get("note") or ""))
+
+        # 3) 低置信（待人工定分）
+        if rec and rec.get("conf") == "low":
+            if st != "CONFLICT" and not (st == "WAIT" and dual):
+                st_count["low"] += 1
+                marks.append("低置信")
+                queue.append(_review_item(
+                    "建议看", title, uc, "—", _num(final), total_s,
+                    "低置信（待人工定分）", rec.get("note") or ""))
+
+        # 4) 问题卷（按 0 分交，进复核清单）
+        notes_all = " ".join(str(r.get("note") or "") for r in rs)
+        if "问题卷" in notes_all:
+            st_count["problem"] += 1
+            marks.append("问题卷")
+            queue.append(_review_item(
+                "必看", title, uc, "—", _num(final), total_s,
+                "问题卷（按 0 分交，进复核清单）", notes_all.strip()))
+
+        # 5) 转录里的 __待核__ / 逐空 flag / 逐空 low（同一空合并成一条）
+        blank_reasons = {}
+        if rec and isinstance(rec.get("answers"), dict):
+            for bid, ans in rec["answers"].items():
+                if isinstance(ans, str) and "待核" in ans:
+                    blank_reasons.setdefault(str(bid), []).append(
+                        "转录标「%s」" % ans.strip())
+        if rec and isinstance(rec.get("flags"), dict):
+            for bid, fl in rec["flags"].items():
+                if fl not in (None, "", "none"):
+                    blank_reasons.setdefault(str(bid), []).append("待核旗标：%s" % fl)
+        if rec and isinstance(rec.get("blanks"), dict):
+            for bid, bi in rec["blanks"].items():
+                if not isinstance(bi, dict):
+                    continue
+                fl = bi.get("flag")
+                if fl not in (None, "", "none"):
+                    blank_reasons.setdefault(str(bid), []).append("待核旗标：%s" % fl)
+                if bi.get("conf") == "low":
+                    blank_reasons.setdefault(str(bid), []).append("低置信")
+        for bid, reasons in blank_reasons.items():
+            uniq = []
+            for x in reasons:
+                if x not in uniq:
+                    uniq.append(x)
+            queue.append(_review_item(
+                "建议看", title, uc, bid,
+                _num((rec.get("tags") or {}).get(bid)), blank_mx(bid),
+                "；".join(uniq)))
+            blank_disputes[str(bid)] += 1
+
+        # 6) 同轮多次入账（--force 回评）：逐条记原分 → 新分
+        for pas in ("A", "B", "C"):
+            same = sorted([r for r in rs if r.get("pass") == pas],
+                          key=lambda r: str(r.get("ts") or ""))
+            if len(same) > 1:
+                for prev, cur in zip(same, same[1:]):
+                    fixes.append({
+                        "ts": cur.get("ts") or "", "work": title, "uc": uc,
+                        "blank": "—", "from": prev.get("score"),
+                        "to": cur.get("score"),
+                        "why": cur.get("note") or "同轮重复入账（--force）",
+                    })
+        # 7) C 轮备注写了「回评改分」但没 fixlog（例如手跑 suite put --pass C）
+        if c and "回评改分" in str(c.get("note") or ""):
+            has_fix = any(str(f.get("uc")) == uc for f in (b.get("fixlog") or []))
+            if not has_fix:
+                base = a or bp
+                fixes.append({
+                    "ts": c.get("ts") or "", "work": title, "uc": uc,
+                    "blank": "—", "from": base.get("score") if base else None,
+                    "to": c.get("score"), "why": c.get("note"),
+                })
+
+        roster.append({"uc": uc, "score": final, "status": status_cn, "marks": marks,
+                       "sort": (0 if ("有分歧" in marks or "问题卷" in marks)
+                                else 1 if marks else 2, uc)})
+
+    for f in b.get("fixlog") or []:
+        fixes.append({
+            "ts": f.get("ts") or "", "work": title, "uc": f.get("uc") or "",
+            "blank": "—" if f.get("blank") in (None, "") else str(f.get("blank")),
+            "from": f.get("from"), "to": f.get("to"), "why": f.get("why") or "",
+        })
+
+    # 8) 简单空筛查（audit_strike.py 的 strike_audit.json）
+    strike_hits = 0
+    sa = b.get("strike")
+    raw_hits = (sa.get("hits") if isinstance(sa, dict) else sa) or []
+    for h in raw_hits:
+        if not isinstance(h, dict):
+            continue
+        strike_hits += 1
+        bid = str(h.get("blank") or "—")
+        rules = h.get("rules") or []
+        queue.append(_review_item(
+            "建议看", title, str(h.get("tag") or "—"), bid,
+            _num(h.get("score")), _num(h.get("max")),
+            "简单空筛查：%s" % "；".join(str(x) for x in rules),
+            "转录：%s" % (h.get("raw") or "")))
+        if bid != "—":
+            blank_disputes[bid] += 1
+
+    queue.sort(key=lambda q: 0 if q["level"] == "必看" else 1)
+    return {
+        "work": b["dir"], "title": title,
+        "n_records": len(recs), "n_papers": len(by_uc), "dual": dual,
+        "stats": st_count, "queue": queue, "fixes": fixes, "roster": roster,
+        "strike_loaded": sa is not None, "strike_hits": strike_hits,
+        "top_blanks": blank_disputes.most_common(3),
+    }
+
+
+def render_review(analyses, top=None):
+    L = []
+    L.append("# 复核工作台")
+    L.append("")
+    L.append("> 只读账本，不改分、不重算。生成时间：%s"
+             % datetime.now().strftime("%Y-%m-%d %H:%M"))
+    L.append("")
+
+    queue = []
+    for a in analyses:
+        queue.extend(a["queue"])
+    queue.sort(key=lambda q: 0 if q["level"] == "必看" else 1)
+    fixes = []
+    for a in analyses:
+        fixes.extend(a["fixes"])
+    fixes.sort(key=lambda f: str(f.get("ts") or ""))
+    st_sum = Counter()
+    for a in analyses:
+        for k, v in a["stats"].items():
+            st_sum[k] += v
+    n_papers = sum(a["n_papers"] for a in analyses)
+    n_recs = sum(a["n_records"] for a in analyses)
+    n_must = sum(1 for q in queue if q["level"] == "必看")
+    n_strike_loaded = sum(1 for a in analyses if a["strike_loaded"])
+    n_strike_hits = sum(a["strike_hits"] for a in analyses)
+
+    L.append("## 总览")
+    L.append("")
+    L.append("- 账本：%d 个（%s）" % (len(analyses), "、".join(a["title"] for a in analyses)))
+    L.append("- 份数：%d 份，记录 %d 条；已定 %d · 待核 %d · 有分歧 %d · 未判 %d"
+             % (n_papers, n_recs, st_sum["READY"], st_sum["WAIT"],
+                st_sum["CONFLICT"], st_sum["NONE"]))
+    L.append("- 待复核队列：%d 条（必看 %d / 建议看 %d）；人工改分 %d 次；"
+             "问题卷 %d 份；低置信 %d 份"
+             % (len(queue), n_must, len(queue) - n_must, len(fixes),
+                st_sum["problem"], st_sum["low"]))
+    if n_strike_loaded:
+        L.append("- 简单空筛查：%d 个账本已加载 strike_audit.json，命中 %d 处"
+                 % (n_strike_loaded, n_strike_hits))
+    else:
+        L.append("- 简单空筛查：未生成 strike_audit.json"
+                 "（可先跑 `scripts/audit_strike.py <ledger.json>`）")
+    L.append("")
+
+    L.append("## 一、需要重新看的（复核队列）")
+    L.append("")
+    if not queue:
+        L.append("无。所有卷已定，没有待复核格。")
+        L.append("")
+    else:
+        L.append("| 级别 | 题 | 密号 | 空 | 当前分 | 满分 | 原因 | 复核结论（手填） |")
+        L.append("|---|---|---|---|---|---|---|---|")
+        shown = queue[:top] if top else queue
+        for q in shown:
+            L.append("| %s | %s | %s | %s | %s | %s | %s |  |" % (
+                _md(q["level"]), _md(q["work"]), _md(q["uc"]), _md(q["blank"]),
+                _md(q["score"]), _md(q["max"]), _md(q["reason"])))
+        L.append("")
+        if top and len(queue) > top:
+            L.append("> 只列了前 %d 条，共 %d 条；去掉 `--top` 看全部。" % (top, len(queue)))
+            L.append("")
+
+    L.append("## 二、逐题争议排行")
+    L.append("")
+    L.append("| 题目 | 份数 | 已定 | 待核/有分歧 | 待复核格 | 人工改分 | 争议最多的空 |")
+    L.append("|---|---|---|---|---|---|---|")
+    for a in sorted(analyses, key=lambda x: -(len(x["queue"]) + len(x["fixes"]))):
+        st = a["stats"]
+        topb = "、".join("空%s×%d" % (bid, n) for bid, n in a["top_blanks"]) or "—"
+        L.append("| %s | %d | %d | %d | %d | %d | %s |" % (
+            _md(a["title"]), a["n_papers"], st["READY"], st["WAIT"] + st["CONFLICT"],
+            len(a["queue"]), len(a["fixes"]), _md(topb)))
+    L.append("")
+
+    L.append("## 三、人工修改记录")
+    L.append("")
+    if not fixes:
+        L.append("暂无人工改分记录。")
+        L.append("")
+    else:
+        L.append("| 时间 | 题 | 密号 | 空 | 原分 → 新分 | 原因 |")
+        L.append("|---|---|---|---|---|---|")
+        for f in fixes:
+            L.append("| %s | %s | %s | %s | %s → %s | %s |" % (
+                _md(f.get("ts")), _md(f.get("work")), _md(f.get("uc")),
+                _md(f.get("blank")), _num(f.get("from")), _num(f.get("to")),
+                _md(f.get("why"))))
+        L.append("")
+
+    L.append("## 四、每份卷状态")
+    L.append("")
+    L.append("| 题 | 密号 | 最终分 | 状态 | 复核标记 |")
+    L.append("|---|---|---|---|---|")
+    for a in analyses:
+        for r in sorted(a["roster"], key=lambda x: x.get("sort", (2, ""))):
+            L.append("| %s | %s | %s | %s | %s |" % (
+                _md(a["title"]), _md(r["uc"]), _num(r["score"]),
+                _md(r["status"]), _md("、".join(r["marks"]) or "—")))
+    L.append("")
+    L.append("> 状态口径与 `suite.verdict_of` / `report` 一致；分数只读账本。"
+             "复核改分走 `online.py fix` 或 `suite.py put --pass C --note`，改完重跑本清单。")
+    L.append("")
+    return "\n".join(L)
+
+
+def cmd_review(paths, out_path=None, top=None):
+    bundles, missing = [], []
+    for p in paths or []:
+        b = _work_bundle(p)
+        if b["exists"]:
+            bundles.append(b)
+        else:
+            missing.append(p)
+    for m in missing:
+        print("WARN 没找到 ledger.jsonl：%s" % m)
+    if not bundles:
+        return 4, "ERR 没有可读的账本（给 --work 工作目录或 --ledger ledger.jsonl）"
+    analyses = [analyze_work(b) for b in bundles]
+    md = render_review(analyses, top=top)
+    n_q = sum(len(a["queue"]) for a in analyses)
+    n_f = sum(len(a["fixes"]) for a in analyses)
+    n_p = sum(a["n_papers"] for a in analyses)
+    if out_path:
+        open(out_path, "w", encoding="utf-8").write(md)
+        print("OK 复核清单 → %s（%d 份，待复核 %d 条，人工改分 %d 次）"
+              % (out_path, n_p, n_q, n_f))
     else:
         print(md)
     return 0, ""
@@ -2056,6 +2469,60 @@ def selftest():
     chk("sub_tags 只标错行", all(y > 0.216 for y in ys) and len(ys) >= 1, str(ys))
     doc7.close()
 
+    # ---- 复核工作台：待复核 / 人工改分 / 争议排行 / 每份卷状态 ----
+    rwork = os.path.join(tmp, "review_work")
+    os.makedirs(rwork, exist_ok=True)
+    json.dump({"id": "bio-r20", "subject": "biology", "topicNum": "20", "total": 12,
+               "blank_ids": ["1", "2"],
+               "rubric": os.path.join(ROOT, "assets", "rubric_bio_r20.json")},
+              open(os.path.join(rwork, "meta.json"), "w", encoding="utf-8"),
+              ensure_ascii=False)
+    rrecs = [
+        {"ts": "2026-12-23T10:00:01", "uc": "S001", "pass": "A", "score": 12,
+         "tags": {"1": 6, "2": 6}, "conf": "high"},
+        {"ts": "2026-12-23T10:00:02", "uc": "S001", "pass": "B", "score": 12,
+         "tags": {"1": 6, "2": 6}, "conf": "high"},
+        {"ts": "2026-12-23T10:00:03", "uc": "S002", "pass": "A", "score": 12,
+         "tags": {"1": 6, "2": 6}, "conf": "high"},
+        {"ts": "2026-12-23T10:00:04", "uc": "S002", "pass": "B", "score": 6,
+         "tags": {"1": 6, "2": 0}, "conf": "high"},
+        {"ts": "2026-12-23T10:00:05", "uc": "S003", "pass": "A", "score": 6,
+         "tags": {"1": 6, "2": 0}, "answers": {"1": "对", "2": "__待核__"},
+         "conf": "high"},
+        {"ts": "2026-12-23T10:00:06", "uc": "S004", "pass": "A", "score": 5,
+         "tags": {"1": 5, "2": 0}, "conf": "low"},
+        {"ts": "2026-12-23T10:00:07", "uc": "S005", "pass": "A", "score": 12,
+         "tags": {"1": 6, "2": 6}, "conf": "high"},
+        {"ts": "2026-12-23T10:00:08", "uc": "S005", "pass": "B", "score": 12,
+         "tags": {"1": 6, "2": 6}, "conf": "high"},
+        {"ts": "2026-12-23T10:00:09", "uc": "S005", "pass": "A", "score": 10,
+         "tags": {"1": 6, "2": 4}, "conf": "high", "note": "回评改分：第2空扣2"},
+    ]
+    with open(os.path.join(rwork, "ledger.jsonl"), "w", encoding="utf-8") as f:
+        for r in rrecs:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    with open(os.path.join(rwork, "fixlog.jsonl"), "w", encoding="utf-8") as f:
+        f.write(json.dumps({"ts": "2026-12-23T11:00:00", "uc": "S001",
+                            "from": 10, "to": 12, "why": "回图后第2空改分",
+                            "blank": "2", "tags": {"1": 6, "2": 6}},
+                           ensure_ascii=False) + "\n")
+    json.dump({"rule_version": "strike-audit-v2", "count": 1, "hits": [
+        {"tag": "S001", "blank": "2", "max": 2, "score": 0, "raw": "促进、抑制",
+         "rules": ["R1:相反词 促进+抑制"], "conf": "high", "flag": "none"}]},
+              open(os.path.join(rwork, "strike_audit.json"), "w", encoding="utf-8"),
+              ensure_ascii=False)
+    rmd_path = os.path.join(tmp, "复核清单.md")
+    rc, msg = cmd_review([rwork], rmd_path)
+    rmd = open(rmd_path, encoding="utf-8").read() if os.path.exists(rmd_path) else ""
+    chk("review 退出 0", rc == 0, msg[:40])
+    chk("review 出复核队列", "复核队列" in rmd and "A 6 / B 0" in rmd, "逐空 A/B 分差")
+    chk("review 标 __待核__", "转录标「__待核__」" in rmd)
+    chk("review 标低置信", "低置信" in rmd and "confidence=low" in rmd)
+    chk("review 读 fixlog", "回图后第2空改分" in rmd and "10 → 12" in rmd)
+    chk("review 读 strike_audit", "R1:相反词 促进+抑制" in rmd)
+    chk("review 识别同轮改分", "12 → 10" in rmd and "回评改分：第2空扣2" in rmd)
+    chk("review 缺账本被拦", cmd_review([os.path.join(tmp, "no_such")], None)[0] == 4)
+
     # ---- 退化路径 ----
     chk("空账本不崩", collect({"blocks": [{"id": "x", "max": 5}]}, [])["got"] == 0)
     chk("缺 max 不崩", collect({"blocks": [{"id": "x"}]}, [])["max"] == 0)
@@ -2081,6 +2548,16 @@ def main(argv):
         plan = resolve_plan(_arg(argv, "--plan"), _arg(argv, "--layout"),
                             _arg(argv, "--sheet"))
         return cmd_report(plan, _args(argv, "--ledger"), _arg(argv, "--out"))[0]
+
+    if cmd == "review":
+        top = _arg(argv, "--top")
+        try:
+            top = int(top) if top else None
+        except ValueError:
+            print("ERR --top 必须是非负整数")
+            return 4
+        return cmd_review(_args(argv, "--work") + _args(argv, "--ledger"),
+                          _arg(argv, "--out"), top)[0]
 
     if cmd == "mark":
         return cmd_mark(_args(argv, "--paper"), _arg(argv, "--plan"),
@@ -2124,7 +2601,7 @@ def main(argv):
                  "，%d 页" % npages if npages else ""))
         return 0
 
-    print("ERR 未知命令 %s，可用：report / mark / preview / plan / check / selftest" % cmd)
+    print("ERR 未知命令 %s，可用：report / mark / review / preview / plan / check / selftest" % cmd)
     return 4
 
 

@@ -108,8 +108,14 @@ python scripts/output.py mark   --paper 卡.jpg --layout layout.json \
         --ledger ./cut --mark-right --no-total                    # 勾模式：对打勾、错留白
 python scripts/output.py plan   --rubric assets/rubric_bio_r20.json \
         --paper 答题卡.jpg --out plan.json                       # 手写 plan 骨架
+python scripts/output.py review --work ./work --out 复核清单.md    # 复核工作台（只读账本）
+python scripts/output.py review --work ./work15 --work ./work17 \
+        --out 复核清单.md                                        # 多题 / 多工作目录
+python scripts/output.py review --ledger ./cut/ledger.jsonl --top 20  # 只列前 20 条队列
 python scripts/output.py selftest
 ```
+
+**复核工作台 `review`**：只读账本，不改分、不重算；状态口径与 `report` 一致（`suite.verdict_of`）。产出四段：总览；「需要重新看的（复核队列）」（必看 = A/B 分歧逐空、问题卷；建议看 = 双轮待核、`confidence=low`、`__待核__` / 逐空 flag、`strike_audit.json` 命中）；逐题争议排行；人工修改记录（`fixlog.jsonl` + 同轮 `--force` 改分）；每份卷状态。`--top N` 只截队列行数；改了分（`online.py fix` / `suite.py put --pass C --note`）重跑一遍即可。
 
 **切科 = 换一个词，不是换一套工具。** `bio` 与 `assets/rubric_bio_r20.json`
 等价，`--subject english` 与 `--rubric assets/rubric_english_essay_25.json`
@@ -118,5 +124,7 @@ python scripts/output.py selftest
 **开批顺序不能乱**：`check` → `init` → 逐份 `put A` → 逐份 `put B` → `gate` → 交分 → `stats` / `audit`。
 
 **简单空筛查（铁律 23）**：分进了账本之后跑 `audit_strike.py <ledger.json>`，命中 R1–R4 的空一律放大回原图核字确认——检测器只提示，不决策、不改分。
+
+**校准批（铁律 26）**：开全量前先抽代表性样本——**份数可调**（默认 10–20 份；线上大班可先取前 N 份如 100 份作校准批；同 rubric 复用班级可缩为 3–5 份抽查）——覆盖好/中/差、潦草、涂改、画图结构、长答跨行、空白；老师先给标准分 → 同档位跑一遍 → `reconcile` 对账 + 四类归因（转录错 / 规则漏写法 / 口径分歧 / 读图方法不够）→ 修完重跑 → 再铺全班；流程与 `calib/` 留痕格式见 `references/calibration-batch.md`。
 
 ---

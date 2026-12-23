@@ -2,6 +2,20 @@
 
 版本号写在 `SKILL.md` frontmatter 的 `version` 字段里。
 
+## 3.5.0 — 2026-12-23
+
+- 新增 `output.py review` 复核工作台（**只读账本，不改分、不重算**）：
+  - 参数：`--work` 工作目录或 `--ledger`（目录 / `ledger.jsonl`），可给多个（多题 / 多目录）；`--out` 写 Markdown；`--top N` 只截队列行数。
+  - 产出四段：总览；「需要重新看的（复核队列）」（必看 = A/B 分歧逐空、问题卷；建议看 = 双轮待核、`confidence=low`、`__待核__` / 逐空 flag、`strike_audit.json` 命中）；逐题争议排行（待复核格 / 人工改分 / 争议最多的空）；人工修改记录（`fixlog.jsonl`、同轮 `--force` 改分、C 轮「回评改分」备注）；每份卷状态。状态口径复用 `suite.verdict_of`，与 `report` 一致。
+  - `output.py selftest` 83 → 91 项（新增 8 项 review 用例）。
+- 把「试点闸」扩成「校准批」（质量闸 + 成本闸）：
+  - 新增 `references/calibration-batch.md`：代表性选样、老师先给标准分、同档位同纪律执行、对账与四类归因（转录错 / 规则漏写法 / 口径分歧 / 读图方法不够）、四条通过标准、`calib/` 留痕；**校准批份数可调**：默认 10–20 份，线上大班可先取前 N 份（如 100 份）整体作校准批，同题型 / 同 rubric / 口径未改的后续班级可缩为 3–5 份抽查（以上均覆盖好/中/差、潦草、涂改、画图结构、长答跨行、空白）；改了 rubric / 换题型 / 换识图档位回到默认或加大档。
+  - `SKILL.md`：总流程图下加校准批提示；铁律新增第 26 条「开全量前必须过校准批」（份数可调 + 三档参考）；读图成本纪律「试点闸」改为「校准批（原试点闸）」；`paper` 流程加第 ⑪ 步复核（`output.py review`）；目录树补 `calibration-batch.md` 与 `output.py` 说明。
+  - `references/reading.md`、`references/dual-read-adjudication.md`、`references/frame-fit.md`：试点闸改为校准批并链到新文档；复核工作台入口写明。
+  - `references/commands.md`：新增 `output.py review` 用法段与「校准批」流程提示。
+- 修复 `choice_scan.py selftest` 把通过数写死为 21（实际 22 条）导致总是 exit 1。
+- 版本号 3.4.1 → 3.5.0。
+
 ## 3.4.1 — 2026-12-20
 
 - 新增「B 读评分标准压缩读图卡片」备选方案（**默认不启用**；冲突回图与五类一致复核保持强制）：
