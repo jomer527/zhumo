@@ -41,5 +41,11 @@
     "rubric": "assets/rubric_chem_r18.json",
     "driver": "rule",
     "note": "7空14分；Kp 表达式、电极反应式、选项判断"
+  },
+  "bio_r17": {
+    "name": "生物 第17题（2026-12-24 湖南T8）",
+    "rubric": "assets/rubric_bio_r17.json",
+    "driver": "rule",
+    "note": "12分7空（4×1 + 2×2 + 1×4）；空5判断前置、空6全对全错、空7 model_image 看原图按4点，①②都得分才评③④；好阅卷线上专版默认口径"
   }
 }

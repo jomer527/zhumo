@@ -1,6 +1,6 @@
 ---
 name: zhumo
-version: 3.5.0
+version: 3.5.1
 description: "高中多科阅卷（生物/化学/英语作文等）：逐空判分或整体定档；支持线上平台一题一份、线下答题卡整页切块两条通道，输出单份成绩、成绩单或批注卷。共用判分核与账本，支持四种识图法、评分标准生成 SOP、对账闸门与统计导出。触发：批改、阅卷、判分、评分、交分、回评、答题卡、扫描件、切图、成绩单、批注卷、双读、评分标准生成、化学方程式、配平、英语作文、读后续写、朱墨怎么用、使用说明、帮我阅卷 等。"
 metadata:
   display_name: "朱墨 · 高中多科阅卷"
@@ -162,7 +162,7 @@ metadata:
 **线下那一层每个切块都带质量指标**，因为切错区域时判分器照样给分、
 闸门照样放行，没有任何信号。
 
-通道细则：`references/channel_online.md`、`references/channel_paper.md`。
+通道细则：`references/channel_online.md`（线上复核/回评见 `references/online_review.md`，线上接口开发见 `references/online_adapter_guide.md`）、`references/channel_paper.md`。
 
 **两条通道共用同一套判分核与账本**——换通道不改 rubric，换科目不改通道。
 
@@ -467,7 +467,7 @@ python scripts/grader.py selftest
 ```
 zhumo/
 ├── SKILL.md                      本文件：五问路由、铁律、命令
-├── CHANGELOG.md                  版本记录（当前 3.5.0）
+├── CHANGELOG.md                  版本记录（当前 3.5.1）
 ├── skill-dependencies.json       依赖清单与功能降级矩阵
 ├── scripts/
 │   ├── grader.py                 判分核（学科相关）
@@ -504,7 +504,9 @@ zhumo/
     ├── dual-read-adjudication.md 最严格识别档：双读隔离 + 冲突裁定（含子代理提示词）
     ├── rubric-spec.md            字段全集（写新标准必读）
     ├── incidents.md              事故台账：每条规则背后的真实事故
-    ├── channel_online.md         线上通道细则（速度地板、提交纪律、坐标处置、提交助手与线上内核）
+    ├── channel_online.md         线上通道细则（识图档位、速度地板、提交纪律、坐标处置、提交助手与线上内核）
+    ├── online_review.md          线上复核与回评（材料输出阈值、改分/备注分型、双层核验、维持原判、口径冲突）
+    ├── online_adapter_guide.md   线上接口开发指南（通用协议、页面锚点、接新平台流程与验收清单）
     ├── channel_paper.md          线下通道细则（比例模板、自动找框、跨页拼接、三类切图错误）
     ├── channel_output.md         输出端细则（符号体系、叉对齐、跨面总分、批量出件）
     ├── subject_biology.md        生物判分细则

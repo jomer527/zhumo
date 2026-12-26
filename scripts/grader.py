@@ -137,8 +137,13 @@ def r_any_of(t, r):
         return 0, "high", "含典型错误理由 %s" % wrong, "none"
     # result_only：这组只是「结果」，单独出现给半分；必须与原因组同时出现才满分。
     # 生物阅卷口径：只写「有利于晶体析出」给 1 分，写了「降低溶解度/极性」才给满。
+    # require_result：判断前置——result_only 这组没出现，就不看后边的理由，直接 0 分。
+    # 生物 17(2)② 口径（老师 2026-12-24 定）：没写出「不能」（或改写成「能」），
+    # 理由写得再对也不给分。
     ro = r.get("result_only", [])
     ro_hit = hit(t, ro) if ro else []
+    if ro and r.get("require_result") and not ro_hit:
+        return 0, "high", "未写判断（须写出 %s 之一），不看理由，判 0" % ro[:2], "none"
     cause = [grp for grp in r["points"] if hit(t, grp)]
     if cause:
         return mx, "high", "命中原因采分点 %s" % cause, "none"

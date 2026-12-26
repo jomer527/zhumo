@@ -40,6 +40,17 @@ python scripts/online.py pace --work ./work --target 700
 
 **「最长空档」比「均速」更有用。** 均速 28.8s 看着正常，但其中有 3 次卡了近 6 分钟——那才是真正能省的时间，而均速会把它平均掉。
 
+## 一·五、线上识别档位：原图直读 + 触发裁剪补读
+
+线上平台一次只展示一题时，**平台题图本身就是单题原图**，不需要再拼图，也不需要为此另开子代理。
+
+- 默认由模型**直接看平台题图逐空判分**，不在本地做 OCR；
+- 遇字迹潦草、涂改、划改、插入小字、边界判分，裁剪对应空放大复核；仍不确定就列待老师确认；
+- 这是方法二·平衡的**线上轻量单 Agent 版**：一遍原图直读 + 触发式裁剪补读；不是本地 OCR，也不是全量双读/两遍严格；
+- 每批日志记录本次识图档位（如「原图直读 + 触发裁剪补读；未 OCR；未双读」），避免事后追问时说法不一致。
+
+本地 `grader.py` 只用于离线校验 rubric/自测，不参与线上自动判分。
+
 ## 二、提交纪律：三道关，缺一不可
 
 ```
@@ -105,6 +116,18 @@ python scripts/online_browser.py selftest
 - **提交层 `submit`**：依次拦——没过闸（`NOT_READY`）／该 `uc` 已有 `OK|UNKNOWN` 提交记录（`ALREADY_SUBMITTED`，防连点）／页面学号与 `uc` 不符（`STUDENT_MISMATCH`）。只点一次提交，然后等学号变化：变了记 `OK`（`next_uc` 为下一份学号）；没变记 `UNKNOWN`，继续阻止重复提交，看 `submit_shots/` 里的 after 截图人工核对。三张截图与结论写 `work/submitlog.jsonl`。
 - **适配 v2 字段**：`auth`（`login_markers` / `ready_markers` / `wait_login_sec`）与 `selectors`（`answer_img` / `student_id` / `score_input` / `detail_input` / `submit_btn`）。`selectors` 空着就走回 `actions` 坐标，同时学号一致与翻页校验会被跳过（结果里 `guard: skipped`）；选择器要在真实阅卷页 F12 核实后再填。
 - 没装 Playwright 或页面改版时，退回 `online_submit.py` 或 `online.py commit` 手动提交。
+
+### 页面内 REPL 快速提交接口（可选，轻量）
+
+如果当前浏览器已有阅卷页会话和持久 JS REPL，可以直接在页面内跑一个小适配脚本，不必额外启 Playwright：
+
+- `state()`：读当前密号/序号/进度、题图 URL、得分输入框、页面分数回显、平均分；
+- `submit(score)`：填分 → 核对输入框与回显都等于目标分 → 只点一次提交 → 轮询密号变化确认翻页；
+- 失败分阶段返回：`verify` 表示尚未提交，`after_click` 表示已点过但未确认翻页，**禁止盲目重交**；
+- 脚本只做取态、填分、校验、提交、等翻页，**不做识别、不做判分、不用本地 OCR**；
+- 选择器和页面文案按平台/页面版本单独维护，换平台或页面改版就重写适配，不复用旧选择器。
+
+通用协议、页面锚点、接新平台步骤与验收清单见 `references/online_adapter_guide.md`。已有 `online_browser.py` 仍可继续使用；两者按当前环境二选一。
 
 ### 多平台：一个平台一份适配
 
@@ -176,3 +199,5 @@ python scripts/online.py fix --work ./work --uc paper003 \
 > 2026-12 的教训：那次两份误填（8 应 10、7 应 9）是靠人工翻回评列表逐份找回的。
 > 页码点击和时间筛选都不好用，最后按「给分时间 + 序号」定位。
 > **改分之前先确认自己找对了卷** —— 改错卷比判错分更难发现。
+
+**线上复核与回评的完整规则见 `references/online_review.md`**：待判断材料按份数选文字+图片或 HTML、复核回传分「改分型 / 仅备注型」、回评后的单卷历史核验与批次净变化对账、「维持原判」留理由、口径冲突优先级与旧案例标注。
