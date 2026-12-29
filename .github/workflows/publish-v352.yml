@@ -1,0 +1,72 @@
+name: publish-v352
+
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-v352.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pull v3.5.2 files from CDN
+        run: |
+          set -euo pipefail
+          curl -fsSL -o SKILL.md https://aka.doubaocdn.com/s/NPPkH1Vinu
+          curl -fsSL -o CHANGELOG.md https://aka.doubaocdn.com/s/Xl5oVXVgEk
+          curl -fsSL -o README.md https://aka.doubaocdn.com/s/wQEmuWBP6M
+          curl -fsSL -o references/channel_online.md https://aka.doubaocdn.com/s/07icrxusJg
+          curl -fsSL -o references/online_adapter_guide.md https://aka.doubaocdn.com/s/MLYPzT4r8V
+          curl -fsSL -o references/platform_wuyue_yuexiaoer.md https://aka.doubaocdn.com/s/0PH2mxqAIM
+          curl -fsSL -o scripts/wuyue_fast_submit.js https://aka.doubaocdn.com/s/0UJLpMjlE7
+          grep -m1 '^version:' SKILL.md
+          git status --short
+
+      - name: Commit, tag, push
+        run: |
+          set -euo pipefail
+          git config user.name "jomer527"
+          git config user.email "52809383+jomer527@users.noreply.github.com"
+          git add -A
+          git commit -m "v3.5.2：五岳阅卷（阅小二）平台适配（平台通用快速提交接口 + 适配文档）"
+          git tag v3.5.2
+          git push origin HEAD:main
+          git push origin v3.5.2
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          ## 朱墨 v3.5.2 · 五岳阅卷（阅小二）平台适配
+
+          线上通道的平台适配更新：把五岳阅卷（阅小二）的页面锚点与快速提交接口沉淀为平台级文档与通用脚本。通用读图、线下 paper 通道与所有 rubric / 评分口径均未改动。
+
+          ### 新增
+          - `references/platform_wuyue_yuexiaoer.md`：五岳阅卷（阅小二，`www.haoyuejuan.com`；旧文档简称「好阅卷」即同一平台）平台适配——已验证页面锚点、可复用边界（平台层可复用，题目层的满分 / rubric 不可复用）、`wuyueState()` / `wuyueSubmit(score)` 通用接口用法、同平台接新题验收步骤与回评纪律
+          - `scripts/wuyue_fast_submit.js`：页面内 REPL 平台通用快速提交接口；满分自动从输入框 placeholder「满分 N 分」读取，同平台不同满分的题不用改代码
+
+          ### 更新
+          - `SKILL.md`：版本号 3.5.1 → 3.5.2；补「五岳阅卷」「阅小二」触发词、目录入口与脚本清单
+          - `references/channel_online.md`、`references/online_adapter_guide.md`：登记五岳阅卷（阅小二）已适配平台、平台通用脚本与页面内 REPL 快速提交入口
+          - `CHANGELOG.md`：新增 3.5.2 条目
+          - `README.md`：版本号更新为 3.5.2，补五岳阅卷说明
+
+          ### 兼容与边界
+          - `scripts/q17_fast_submit.js` 保留为 Q17 12 分专用旧接口（兼容）
+          - 未改任何 rubric、评分口径与线下 paper 通道；`zhumo-1225` 历史文件保留原文
+          NOTES
+          gh release create v3.5.2 --title "v3.5.2 · 五岳阅卷（阅小二）平台适配" --notes-file notes.md
+
+      - name: Remove temp workflow
+        run: |
+          set -euo pipefail
+          git rm .github/workflows/publish-v352.yml
+          git commit -m "chore: 移除临时发布工作流"
+          git push origin HEAD:main
