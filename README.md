@@ -41,7 +41,7 @@ zhumo/
 
 ## 安装
 
-把 `zhumo` 文件夹放到对应平台的用户技能目录：
+所有支持 `SKILL.md` 技能的 Agent 环境都可以安装，不限于下面两个平台。把 `zhumo` 文件夹放到对应平台的用户技能目录（或工作区目录）：
 
 **豆包办公（Doubao Work）**
 
@@ -55,6 +55,10 @@ zhumo/
 %USERPROFILE%\.workbuddy\skills\zhumo
 ```
 
+**其他 Agent 环境**
+
+放入对应 Agent 的技能目录或工作区目录，或直接让其读取 `SKILL.md`。
+
 > 仓库地址：<https://github.com/jomer527/zhumo>
 
 ### 方式一：脚本安装（推荐）
@@ -64,7 +68,7 @@ curl.exe -L -o install-zhumo.ps1 https://raw.githubusercontent.com/jomer527/zhum
 pwsh -File .\install-zhumo.ps1 -Repo jomer527/zhumo
 ```
 
-脚本会下载仓库 `main` 分支、解压并覆盖安装到上面的豆包办公目录；安装到 WorkBuddy 时用 `-Dest` 指定：
+脚本会下载仓库 `main` 分支、解压并覆盖安装到上面的豆包办公目录；安装到 WorkBuddy 或其他路径时用 `-Dest` 指定：
 
 ```powershell
 pwsh -File .\install-zhumo.ps1 -Repo jomer527/zhumo -Dest "$env:USERPROFILE\.workbuddy\skills\zhumo"
@@ -77,7 +81,7 @@ curl.exe -L -o zhumo.zip https://codeload.github.com/jomer527/zhumo/zip/refs/hea
 Expand-Archive zhumo.zip -DestinationPath .
 ```
 
-把解压出来的 `zhumo-main` 文件夹改名为 `zhumo`，放进豆包办公的 `...\workspace\.user_skills\` 或 WorkBuddy 的 `~/.workbuddy/skills/` 即可。
+把解压出来的 `zhumo-main` 文件夹改名为 `zhumo`，放进对应 Agent 的技能 / 工作区目录即可（豆包办公与 WorkBuddy 对应上面的两个目录）。
 （也可以在解压出的 `zhumo-main` 目录里直接运行 `pwsh -File .\install.ps1`，它会安装本地这一份。）
 
 ### 方式三：git clone
@@ -86,7 +90,7 @@ Expand-Archive zhumo.zip -DestinationPath .
 git clone https://github.com/jomer527/zhumo.git
 ```
 
-把克隆出的 `zhumo` 文件夹放进上面任一平台的技能目录。
+把克隆出的 `zhumo` 文件夹放进对应 Agent 的技能 / 工作区目录。
 
 ### 安装后自检
 
