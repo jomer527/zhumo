@@ -126,6 +126,7 @@ python scripts/online_browser.py selftest
 - 失败分阶段返回：`verify` 表示尚未提交，`after_click` 表示已点过但未确认翻页，**禁止盲目重交**；
 - 脚本只做取态、填分、校验、提交、等翻页，**不做识别、不做判分、不用本地 OCR**；
 - 选择器和页面文案按平台/页面版本单独维护，换平台或页面改版就重写适配，不复用旧选择器。
+- 已有平台适配：**五岳阅卷（阅小二，`www.haoyuejuan.com`；旧文档简称「好阅卷」）** → `references/platform_wuyue_yuexiaoer.md` + `scripts/wuyue_fast_submit.js`（`wuyueState()` / `wuyueSubmit(score)`，满分自动从输入框 placeholder「满分N分」读取，可用于同平台不同满分的题）；`scripts/q17_fast_submit.js` 是 Q17 12 分专用版。
 
 通用协议、页面锚点、接新平台步骤与验收清单见 `references/online_adapter_guide.md`。已有 `online_browser.py` 仍可继续使用；两者按当前环境二选一。
 
@@ -137,6 +138,8 @@ python scripts/online_browser.py selftest
 |---|---|---|
 | `zhixue` | 智学网（zhixue.com，科大讯飞；登录后「考试阅卷」→「我要阅卷」） | 骨架：`auth` 登录探针已填；`selectors` / `actions` 待实测（2026-12 新建） |
 | `yjzhixue` | 云教智学（yjzhixue.com） | 已有坐标候选，`selectors` 占位待填 |
+
+- **页面内 REPL 快速提交（不走 `adapter_*.json`）**：五岳阅卷（阅小二，`www.haoyuejuan.com`）已验证，见 `references/platform_wuyue_yuexiaoer.md` 与 `scripts/wuyue_fast_submit.js`。
 
 - **`--adapter` 没有默认值**：`serve` / `doctor` / `online_submit.py run` 都要显式给 `--adapter zhixue` 这类平台 id（或直接给 adapter json 路径）；不给会报错并列出可用适配。`serve` 起过一次后适配记在 `work/session.json`，之后的 `status` / `capture` / `submit` / `stop` 不用再给。
 - **换平台 = 换一份适配 + 换一个 `--work` 目录**（`--profile` 也建议各平台一个，别共用登录目录）。

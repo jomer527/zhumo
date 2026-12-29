@@ -107,3 +107,7 @@ submit(score) -> {ok: true, submitted: {pid, score}, next: {...}}
 - **提交后未翻页**：先查当前密号和状态，确认是否已生效，绝不盲目重点提交。
 - **外层持久 REPL**：避免依赖重复声明/旧变量；脚本重复加载要幂等，不污染已有绑定。
 - **换平台照搬选择器**：选择器和页面文案都不可跨平台复用；复用的只有协议与流程。
+
+## 七、已有页面内 REPL 平台适配
+
+- **五岳阅卷（阅小二，`www.haoyuejuan.com`；旧文档简称「好阅卷」）**：平台锚点与复用边界见 `references/platform_wuyue_yuexiaoer.md`；通用脚本 `scripts/wuyue_fast_submit.js`（`wuyueState()` / `wuyueSubmit(score)`，满分从输入框 placeholder「满分N分」自动读取）。同平台换题可用同一适配，换平台或页面改版必须重找锚点；`scripts/q17_fast_submit.js` 是 Q17 12 分专用旧接口。

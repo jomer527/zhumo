@@ -2,6 +2,14 @@
 
 版本号写在 `SKILL.md` frontmatter 的 `version` 字段里。
 
+## 3.5.2 — 2026-12-29（五岳阅卷（阅小二）平台适配）
+
+- 明确平台归属：本次线上改卷网站为**五岳阅卷（阅小二，`www.haoyuejuan.com`）**；历史文档中的「好阅卷」经确认是同一平台，旧记录保留原文不追改。
+- 新增 `references/platform_wuyue_yuexiaoer.md`：平台级可复用范围与边界、已验证页面锚点（密号、正在评卷 `n/N`、题图、`input[placeholder*="满分"]`、`.rawSoce`、`button.btnSubmit`、平均分、评卷历史 `.el-pager`）、`wuyueState()` / `wuyueSubmit(score)` 协议、接同平台新题的验收与回评纪律。
+- 新增 `scripts/wuyue_fast_submit.js`：五岳阅卷（阅小二）页面内 REPL 快速提交**平台通用版**——`wuyueState()` / `wuyueSubmit(score)`，满分自动从输入框 placeholder「满分N分」解析，同平台不同满分题目可复用；`scripts/q17_fast_submit.js` 保留为 Q17 12 分专用版与历史兼容。
+- `references/channel_online.md`、`references/online_adapter_guide.md`、`SKILL.md`：补五岳阅卷（阅小二）平台适配入口、目录树与触发词；版本号 3.5.1 → 3.5.2。
+- 未改：通用读图、线下 `paper` 通道与任何 rubric 评分口径。
+
 ## 3.5.1 — 2026-12-26（线上通道专属规则补丁）
 
 - 新增 `references/online_review.md`（只属于 `online` 线上通道）：
