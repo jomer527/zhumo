@@ -31,12 +31,29 @@ zhumo/
 └── assets/                  # 科目注册表、rubric、平台适配
 ```
 
+## 适配环境
+
+优先适配两个国内智能体环境：
+
+- **豆包办公（Doubao Work）**：安装到豆包办公的用户技能目录。
+- **WorkBuddy**：安装到 WorkBuddy 的用户技能目录。
+
+两个环境使用同一套技能文件与脚本，完整流程均可运行。
+
 ## 安装
 
-本技能适配豆包办公（Doubao Work）的 Agent 环境，安装位置为它的用户技能目录：
+把 `zhumo` 文件夹放到对应平台的用户技能目录：
+
+**豆包办公（Doubao Work）**
 
 ```
 %LOCALAPPDATA%\DoubaoWork\User Data\Default\.doubaowork\agent_mode\workspace\.user_skills\zhumo
+```
+
+**WorkBuddy**
+
+```
+%USERPROFILE%\.workbuddy\skills\zhumo
 ```
 
 > 仓库地址：<https://github.com/jomer527/zhumo>
@@ -48,7 +65,11 @@ curl.exe -L -o install-zhumo.ps1 https://raw.githubusercontent.com/jomer527/zhum
 pwsh -File .\install-zhumo.ps1 -Repo jomer527/zhumo
 ```
 
-脚本会下载仓库 `main` 分支、解压并覆盖安装到上面的目录；用 `-Dest` 可以自己指定目标路径。
+脚本会下载仓库 `main` 分支、解压并覆盖安装到上面的豆包办公目录；安装到 WorkBuddy 时用 `-Dest` 指定：
+
+```powershell
+pwsh -File .\install-zhumo.ps1 -Repo jomer527/zhumo -Dest "$env:USERPROFILE\.workbuddy\skills\zhumo"
+```
 
 ### 方式二：手动装（下载 zip）
 
@@ -57,7 +78,7 @@ curl.exe -L -o zhumo.zip https://codeload.github.com/jomer527/zhumo/zip/refs/hea
 Expand-Archive zhumo.zip -DestinationPath .
 ```
 
-把解压出来的 `zhumo-main` 文件夹改名为 `zhumo`，放进 `...\workspace\.user_skills\` 即可。
+把解压出来的 `zhumo-main` 文件夹改名为 `zhumo`，放进豆包办公的 `...\workspace\.user_skills\` 或 WorkBuddy 的 `~/.workbuddy/skills/` 即可。
 （也可以在解压出的 `zhumo-main` 目录里直接运行 `pwsh -File .\install.ps1`，它会安装本地这一份。）
 
 ### 方式三：git clone
@@ -66,7 +87,7 @@ Expand-Archive zhumo.zip -DestinationPath .
 git clone https://github.com/jomer527/zhumo.git
 ```
 
-把克隆出的 `zhumo` 文件夹放进 `...\workspace\.user_skills\`。
+把克隆出的 `zhumo` 文件夹放进上面任一平台的技能目录。
 
 ### 安装后自检
 
