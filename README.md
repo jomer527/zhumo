@@ -33,12 +33,11 @@ zhumo/
 
 ## 适配环境
 
-优先适配两个国内智能体环境：
+适配所有支持 `SKILL.md` 技能、具备本地命令 / Python 与浏览器能力的 Agent 环境，不绑定特定平台；优先适配豆包办公（Doubao Work）与 WorkBuddy。
 
-- **豆包办公（Doubao Work）**：安装到豆包办公的用户技能目录。
-- **WorkBuddy**：安装到 WorkBuddy 的用户技能目录。
-
-两个环境使用同一套技能文件与脚本，完整流程均可运行。
+- **运行依赖**：可执行本地文件与命令，安装 Python 3.9+ 及 `pymupdf pillow numpy`（线上自动提交可选 `playwright`）。
+- **浏览器环节**：线上自动提交 / 浏览器提交需要 Agent 或环境提供浏览器操作能力。
+- **安装**：豆包办公、WorkBuddy 可按下面目录放置；其他 Agent 把 `zhumo` 放入相应技能 / 工作区目录，或直接让其读取 `SKILL.md` 即可。
 
 ## 安装
 
